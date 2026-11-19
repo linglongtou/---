@@ -1,0 +1,10 @@
+{
+  "id": "001",
+  "name": "hyw",
+  "class": "实验六",
+  "scheme": "B",
+  "submitted_at": "2026-11-13T18:00:00+08:00",
+  "repo_url": "https://github.com/linglongtou/---.git",
+  "notes": "本地 0.6B 向量模型（qwen3-embedding:0.6b）承担全部数据侧编码，Qdrant 做混合检索，在线兼容接口只做答案生成；备份默认 BACKUP_DRY_RUN=true，只打包与扫描；提交前删除 .env 与数据库卷。",
+  "integrity_hash": ""
+}

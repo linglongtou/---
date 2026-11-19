@@ -1,0 +1,19 @@
+验证时间 2026-11-19 17:43:36
+
+PASS S1 Compose 语法
+PASS S2 Python 可编译
+PASS S3 关键文件齐备
+PASS S4 脚本齐备
+PASS V1 四容器运行  medqa-api Up 16 seconds (healthy) | medqa-backup Up 58 minutes | medqa-qdrant Up 3 hours (healthy) | medqa-rag-mongo Up 3 hours (healthy) | 
+PASS V2 本地 0.6B 模型  Qwen3-Embedding-0.6B-ONNX
+PASS V3 在线 API 已配置
+PASS V4 向量库 1024/COSINE
+PASS V5 问答链路  status=ok embed+search=66.25999999999999ms
+PASS V6 自动入库
+PASS V7 备份链路
+PASS V8 演示页可达
+PASS B-V1 编码+检索<150ms  {'embed': 52.48, 'search': 13.78, 'llm': 0.04, 'verify': 0.02, 'total': 66.38}
+PASS B-V2 五段耗时齐全  ['embed', 'llm', 'search', 'total', 'verify']
+PASS B-V4 答案带安全提示
+
+全部通过

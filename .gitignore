@@ -1,0 +1,22 @@
+.env
+__pycache__/
+*.pyc
+logs/*
+!logs/.gitkeep
+backups/*
+!backups/.gitkeep
+data/inbox/*
+!data/inbox/.gitkeep
+# 模型权重一律不入库（0.6B ONNX 约 600MB，用 tools/download_model.py 获取）
+models/
+*.onnx
+*.pt
+*.pth
+# 数据库卷/本地数据文件
+*.db
+*.sqlite
+*.sqlite3
+qdrant_storage/
+mongo_data/
+.venv/
+.pytest_cache/
