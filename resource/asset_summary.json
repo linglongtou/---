@@ -1,0 +1,14 @@
+{
+  "entities": 21564,
+  "entity_rows": 21564,
+  "relations": 153349,
+  "records": 8809,
+  "built_at": "2026-11-19T15:40:36",
+  "labels": [
+    "Disease",
+    "Drug",
+    "Symptom",
+    "Check",
+    "Prevent"
+  ]
+}

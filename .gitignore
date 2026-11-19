@@ -1,0 +1,29 @@
+# 环境与产物，不入库
+.env
+*.log
+logs/*
+!logs/.gitkeep
+models/*.pt
+models/*.pth
+models/medical_ner_cls/*.pt
+# 模型权重一律不入库（体积大，训练脚本可重建）
+*.pt
+*.pth
+*.onnx
+# 数据库卷/本地数据文件
+*.db
+*.sqlite
+*.sqlite3
+docker/volumes/
+qdrant_storage/
+neo4j_data/
+mongo_data/
+__pycache__/
+*.pyc
+.venv/
+venv/
+backups/
+data/runtime/
+.tmp/
+.DS_Store
+Thumbs.db

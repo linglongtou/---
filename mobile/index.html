@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>医药问答 · APP 壳</title>
+<link rel="manifest" href="/manifest.json">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:#0b1220;color:#e8eefb;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+       min-height:100vh;display:flex;flex-direction:column}
+  .bar{position:sticky;top:0;background:rgba(11,18,32,.92);backdrop-filter:blur(10px);border-bottom:1px solid #22314d;
+       padding:14px 16px;display:flex;align-items:center;gap:10px}
+  .logo{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#3b82f6,#22c55e);display:grid;place-items:center;font-weight:700;font-size:13px}
+  .bar h1{font-size:15px;margin:0}
+  .bar .tag{margin-left:auto;font-size:11px;color:#93a4c4}
+  .lights{display:flex;gap:8px;padding:10px 16px;overflow:auto}
+  .light{font-size:11px;color:#93a4c4;border:1px solid #22314d;border-radius:999px;padding:4px 9px;display:flex;align-items:center;gap:5px;white-space:nowrap}
+  .light i{width:7px;height:7px;border-radius:50%;background:#64748b}
+  .light.on i{background:#22c55e}
+  main{flex:1;padding:12px 16px 120px;display:flex;flex-direction:column;gap:12px}
+  .cases{display:flex;gap:8px;overflow:auto;padding-bottom:4px}
+  .case{background:#111b2e;border:1px solid #22314d;color:#bdd0ee;padding:8px 12px;border-radius:999px;font-size:12px;white-space:nowrap}
+  .card{background:linear-gradient(180deg,#111b2e,#16233a);border:1px solid #22314d;border-radius:14px;padding:14px}
+  .status{display:inline-block;font-size:11px;padding:3px 9px;border-radius:999px;margin-bottom:8px}
+  .s-ok{background:rgba(34,197,94,.15);color:#4ade80}
+  .s-empty{background:rgba(148,163,184,.15);color:#cbd5e1}
+  .s-clarify{background:rgba(59,130,246,.15);color:#93c5fd}
+  .s-safety{background:rgba(239,68,68,.15);color:#fca5a5}
+  .s-unsupported{background:rgba(245,158,11,.15);color:#fcd34d}
+  .answer{font-size:14px;line-height:1.75}
+  .meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;font-size:11px;color:#93a4c4}
+  .meta b{display:block;color:#e8eefb;font-size:13px;margin-top:2px}
+  .cy{font-size:11px;color:#9fd0ff;background:#0a1322;border:1px solid #22314d;border-radius:8px;padding:8px;word-break:break-all;margin-top:10px}
+  .inputbar{position:fixed;left:0;right:0;bottom:0;background:rgba(11,18,32,.96);border-top:1px solid #22314d;
+            padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px}
+  input{flex:1;background:#0c1729;border:1px solid #22314d;border-radius:10px;color:#e8eefb;padding:12px;font-size:14px;outline:none}
+  button{background:#3b82f6;border:0;color:#fff;border-radius:10px;padding:0 18px;font-size:14px}
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="logo">KG</div>
+  <h1>医药问答 · APP</h1>
+  <span class="tag">方案A · 最小壳</span>
+</div>
+<div class="lights" id="lights"><span class="light"><i></i>检测中</span></div>
+<main>
+  <div class="cases" id="cases"></div>
+  <div class="card" id="card">
+    <span class="status s-empty">等待提问</span>
+    <div class="answer" id="answer">点击上方用例或输入问题，调用同一套 /ask 接口。</div>
+    <div class="meta" id="meta"></div>
+    <div class="cy" id="cy" style="display:none"></div>
+  </div>
+</main>
+<div class="inputbar">
+  <input id="q" placeholder="例如：风热感冒吃什么药">
+  <button onclick="ask()">提问</button>
+</div>
+<script>
+const TXT={ok:"正常回答",empty:"未查询到",clarify:"请求补充",safety:"建议就医",unsupported:"待扩展"};
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+async function j(u,o){const r=await fetch(u,o);return r.json()}
+async function init(){
+  try{
+    const h=await j("/health");
+    document.getElementById("lights").innerHTML=[["API",h.api],["Mongo",h.mongo],["Neo4j",h.neo4j],["模型",h.model]]
+      .map(([n,v])=>`<span class="light ${v?"on":""}"><i></i>${n}</span>`).join("");
+    const d=await j("/demo/cases");
+    document.getElementById("cases").innerHTML=d.cases.map(c=>`<span class="case" onclick="ask('${esc(c.question)}')">${esc(c.type)}</span>`).join("");
+  }catch(e){ document.getElementById("lights").innerHTML='<span class="light">服务不可用</span>'; }
+}
+async function ask(t){
+  const q=t||document.getElementById("q").value.trim(); if(!q)return;
+  document.getElementById("q").value=q;
+  document.getElementById("answer").textContent="查询中…";
+  try{
+    const d=await j("/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:q})});
+    document.getElementById("card").innerHTML=`<span class="status s-${esc(d.status)}">${esc(TXT[d.status]||d.status)}</span>
+      <div class="answer">${esc(d.answer)}</div>
+      <div class="meta">
+        <div>实体<b>${esc(d.entity||"-")}</b></div>
+        <div>意图<b>${esc(d.intent_cn)}</b></div>
+        <div>NER<b>${d.confidence?.ner??"-"}</b></div>
+        <div>耗时<b>${d.timings?.total??"-"} ms</b></div>
+      </div>
+      <div class="cy">${esc(d.evidence?.cypher||"")}<br>${(d.evidence?.paths||[]).map(esc).join("<br>")}</div>`;
+  }catch(e){ document.getElementById("answer").textContent="请求失败："+e; }
+}
+init();
+document.getElementById("q").addEventListener("keydown",e=>{if(e.key==="Enter")ask()});
+</script>
+</body>
+</html>

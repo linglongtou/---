@@ -1,0 +1,11 @@
+{
+  "name": "医药问答系统 · 方案 A",
+  "short_name": "医药问答A",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#185FA5",
+  "icons": [
+    {"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}

@@ -1,0 +1,14 @@
+.git
+.gitignore
+.env
+models
+backups
+logs
+evidence
+__pycache__
+*.pyc
+.tmp
+.venv
+venv
+grading
+data

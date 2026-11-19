@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#185FA5">
+<title>医药知识图谱问答系统 · 方案A</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<style>
+  :root{
+    --bg:#0b1220; --panel:#111b2e; --panel-2:#16233a; --line:#22314d;
+    --text:#e8eefb; --muted:#93a4c4; --brand:#3b82f6; --brand-2:#22c55e;
+    --warn:#f59e0b; --danger:#ef4444; --radius:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 10% -10%,#173059 0%,var(--bg) 55%);color:var(--text);
+       font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;min-height:100vh}
+  header{padding:22px 28px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+         background:rgba(11,18,32,.75);backdrop-filter:blur(8px);position:sticky;top:0;z-index:5}
+  .logo{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#3b82f6,#22c55e);display:grid;place-items:center;font-weight:700}
+  header h1{font-size:18px;margin:0}
+  header .sub{color:var(--muted);font-size:12px}
+  .wrap{max-width:1220px;margin:0 auto;padding:22px;display:grid;gap:18px;grid-template-columns:1.35fr 1fr}
+  .card{background:linear-gradient(180deg,var(--panel),var(--panel-2));border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+  .card h2{font-size:14px;margin:0 0 12px;color:#cfe0ff;letter-spacing:.5px;display:flex;align-items:center;gap:8px}
+  .card h2 .dot{width:8px;height:8px;border-radius:50%;background:var(--brand)}
+  .row{display:flex;gap:10px}
+  input[type=text]{flex:1;background:#0c1729;border:1px solid var(--line);color:var(--text);padding:12px 14px;border-radius:10px;font-size:14px;outline:none}
+  input[type=text]:focus{border-color:var(--brand)}
+  button{background:var(--brand);border:0;color:#fff;padding:11px 18px;border-radius:10px;cursor:pointer;font-size:14px;white-space:nowrap}
+  button:hover{filter:brightness(1.1)}
+  button.ghost{background:#1d2c45;border:1px solid var(--line)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .chip{background:#0d1a2e;border:1px solid var(--line);color:#bdd0ee;padding:7px 11px;border-radius:999px;font-size:12px;cursor:pointer}
+  .chip:hover{border-color:var(--brand)}
+  .answer{margin-top:16px;background:#0c1729;border:1px solid var(--line);border-radius:12px;padding:16px;min-height:96px;line-height:1.75;font-size:14px}
+  .status{display:inline-block;font-size:12px;padding:3px 9px;border-radius:999px;margin-bottom:8px}
+  .s-ok{background:rgba(34,197,94,.15);color:#4ade80;border:1px solid rgba(34,197,94,.35)}
+  .s-empty{background:rgba(148,163,184,.15);color:#cbd5e1;border:1px solid rgba(148,163,184,.3)}
+  .s-clarify{background:rgba(59,130,246,.15);color:#93c5fd;border:1px solid rgba(59,130,246,.35)}
+  .s-safety{background:rgba(239,68,68,.15);color:#fca5a5;border:1px solid rgba(239,68,68,.35)}
+  .s-unsupported{background:rgba(245,158,11,.15);color:#fcd34d;border:1px solid rgba(245,158,11,.35)}
+  .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+  .kv div{background:#0c1729;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12px;color:var(--muted)}
+  .kv b{display:block;color:var(--text);font-size:14px;margin-top:4px}
+  code{background:#0a1322;border:1px solid var(--line);border-radius:6px;padding:2px 6px;font-size:12px;color:#9fd0ff;word-break:break-all}
+  .lights{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .light{display:flex;align-items:center;gap:9px;background:#0c1729;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px}
+  .light i{width:9px;height:9px;border-radius:50%;background:#64748b;display:inline-block}
+  .light.on i{background:var(--brand-2);box-shadow:0 0 10px rgba(34,197,94,.8)}
+  .light.off i{background:var(--danger)}
+  .bar{height:8px;background:#0c1729;border-radius:999px;overflow:hidden;border:1px solid var(--line);margin-top:8px}
+  .bar span{display:block;height:100%;background:linear-gradient(90deg,#3b82f6,#22c55e);width:0%}
+  .muted{color:var(--muted);font-size:12px}
+  .list{margin:8px 0 0;padding-left:18px;color:#c9d8f2;font-size:13px;line-height:1.9}
+  @media(max-width:900px){.wrap{grid-template-columns:1fr}header{padding:16px}.lights{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">KG</div>
+  <div>
+    <h1>医药知识图谱问答系统 · 方案 A</h1>
+    <div class="sub">数据挖掘 → 知识图谱 → 智能问答｜离线建图 · 在线问答 · 答案可追溯</div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section style="display:grid;gap:18px">
+    <div class="card">
+      <h2><span class="dot"></span>智能问答</h2>
+      <div class="row">
+        <input id="q" type="text" placeholder="例如：风热感冒吃什么药" autocomplete="off">
+        <button onclick="ask()">提问</button>
+      </div>
+      <div class="chips" id="chips"></div>
+      <div class="answer" id="answer"><span class="muted">输入问句或点击上方示例开始。</span></div>
+      <div class="kv" id="meta"></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="dot"></span>证据路径与可解释性</h2>
+      <div id="evidence" class="muted">每条答案必须带 evidence：Cypher、图路径、数据来源。</div>
+      <h2 style="margin-top:16px"><span class="dot" style="background:#22c55e"></span>分段耗时（ms）</h2>
+      <div class="kv" id="timings"></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="dot" style="background:#a855f7"></span>题库回归（自动生成）</h2>
+      <div class="row">
+        <button class="ghost" onclick="regress()">运行题库回归</button>
+        <span class="muted" id="regress-text">通过率目标 ≥95%</span>
+      </div>
+      <div class="bar"><span id="regress-bar"></span></div>
+      <div id="regress-detail" class="muted" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <aside style="display:grid;gap:18px">
+    <div class="card">
+      <h2><span class="dot" style="background:#22c55e"></span>组件状态</h2>
+      <div class="lights" id="lights">
+        <div class="light"><i></i><span>API</span></div>
+      </div>
+      <div class="muted" style="margin-top:10px" id="health-text">检测中…</div>
+    </div>
+
+    <div class="card">
+      <h2><span class="dot" style="background:#f59e0b"></span>知识库自动入库</h2>
+      <div class="kv">
+        <div>扫描<b id="kb-scanned">-</b></div>
+        <div>新增<b id="kb-added">-</b></div>
+        <div>跳过<b id="kb-skipped">-</b></div>
+        <div>题库条数<b id="kb-questions">-</b></div>
+        <div>语料库条数<b id="kb-corpus">-</b></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="ghost" onclick="kbSync()">立即同步 inbox</button>
+      </div>
+      <div class="muted" style="margin-top:8px" id="kb-last">-</div>
+    </div>
+
+    <div class="card">
+      <h2><span class="dot" style="background:#ef4444"></span>GitHub 定时备份</h2>
+      <div class="kv">
+        <div>状态<b id="bk-status">-</b></div>
+        <div>文件数<b id="bk-files">-</b></div>
+        <div>提交<b id="bk-commit">-</b></div>
+        <div>扫描命中<b id="bk-hits">-</b></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="ghost" onclick="backupRun()">立即备份</button>
+      </div>
+      <div class="muted" style="margin-top:8px" id="bk-time">-</div>
+    </div>
+
+    <div class="card">
+      <h2><span class="dot"></span>图谱概览</h2>
+      <div class="kv" id="graph"></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="dot" style="background:#22c55e"></span>待演用例</h2>
+      <ul class="list" id="cases"></ul>
+    </div>
+  </aside>
+</main>
+
+<script>
+const STATUS_TEXT = {ok:"正常回答", empty:"未查询到（不编造）", clarify:"请求补充信息", safety:"高风险·建议就医", unsupported:"待扩展问句", error:"服务异常"};
+
+async function j(url, opt){ const r = await fetch(url, opt); return await r.json(); }
+function esc(s){ return String(s ?? "").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+async function ask(text){
+  const q = text || document.getElementById("q").value.trim();
+  if(!q) return;
+  document.getElementById("q").value = q;
+  document.getElementById("answer").innerHTML = '<span class="muted">查询中…</span>';
+  try{
+    const d = await j("/ask", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({question:q})});
+    const st = d.status || "error";
+    document.getElementById("answer").innerHTML =
+      `<span class="status s-${esc(st)}">${esc(STATUS_TEXT[st] || st)}</span><div>${esc(d.answer)}</div>`;
+    document.getElementById("meta").innerHTML = `
+      <div>实体<b>${esc(d.entity || "-")} (${esc(d.entity_type || "-")})</b></div>
+      <div>意图<b>${esc(d.intent)} · ${esc(d.intent_cn)}</b></div>
+      <div>NER 置信度<b>${d.confidence?.ner ?? "-"}</b></div>
+      <div>意图置信度<b>${d.confidence?.intent ?? "-"}</b></div>`;
+    document.getElementById("evidence").innerHTML = `
+      <div style="margin-bottom:8px">Cypher：<code>${esc(d.evidence?.cypher || "（未执行）")}</code></div>
+      <div style="margin-bottom:8px">图路径：${(d.evidence?.paths || []).map(p=>`<code>${esc(p)}</code>`).join(" ") || "—"}</div>
+      <div>来源：${(d.evidence?.sources || []).map(esc).join("、") || "—"}　
+      实体来源：${esc(d.evidence?.entity_source)}　意图来源：${esc(d.evidence?.intent_source)}</div>`;
+    const t = d.timings || {};
+    document.getElementById("timings").innerHTML = ["preprocess","ner","intent","query","model","total"]
+      .map(k=>`<div>${k}<b>${t[k] ?? "-"}</b></div>`).join("");
+  }catch(e){
+    document.getElementById("answer").innerHTML = `<span class="status s-safety">服务异常</span><div>${esc(e)}</div>`;
+  }
+}
+
+async function health(){
+  try{
+    const d = await j("/health");
+    const items = [["API", d.api], ["MongoDB", d.mongo], ["Neo4j", d.neo4j], ["模型", d.model]];
+    document.getElementById("lights").innerHTML = items.map(([n,v])=>
+      `<div class="light ${v?'on':'off'}"><i></i><span>${n}</span></div>`).join("");
+    document.getElementById("health-text").textContent = `词典实体 ${d.dict_entities ?? 0} 个`;
+    if(d.graph){
+      document.getElementById("graph").innerHTML = `
+        <div>节点总数<b>${d.graph.total_nodes ?? "-"}</b></div>
+        <div>关系总数<b>${d.graph.total_relations ?? "-"}</b></div>
+        <div>疾病<b>${d.graph.nodes?.Disease ?? "-"}</b></div>
+        <div>药品<b>${d.graph.nodes?.Drug ?? "-"}</b></div>`;
+    }
+  }catch(e){
+    document.getElementById("health-text").textContent = "服务不可用";
+  }
+}
+
+async function kbStats(){
+  try{
+    const d = await j("/admin/kb/stats");
+    document.getElementById("kb-scanned").textContent = d.scanned;
+    document.getElementById("kb-added").textContent = d.added;
+    document.getElementById("kb-skipped").textContent = d.skipped;
+    document.getElementById("kb-questions").textContent = d.questions;
+    document.getElementById("kb-last").textContent = `最近同步：${d.last_run || "—"}｜耗时 ${d.duration_ms} ms｜审核开关 ${d.require_review}`;
+  }catch(e){}
+  try{
+    const c = await j("/admin/corpus/stats");
+    document.getElementById("kb-corpus").textContent = c.total;
+  }catch(e){}
+}
+
+async function kbSync(){
+  document.getElementById("kb-last").textContent = "同步中…";
+  try{ await j("/admin/kb/sync", {method:"POST"}); }catch(e){}
+  await kbStats(); await health();
+}
+
+async function backupStatus(){
+  try{
+    const d = await j("/admin/backup/status");
+    document.getElementById("bk-status").textContent = d.status || "-";
+    document.getElementById("bk-files").textContent = d.files ?? "-";
+    document.getElementById("bk-commit").textContent = d.commit || (d.dry_run ? "dry-run" : "-");
+    document.getElementById("bk-hits").textContent = (d.hits || []).length;
+    document.getElementById("bk-time").textContent = d.time ? `最近：${d.time}${d.package ? "｜" + d.package : ""}` : "尚未执行";
+  }catch(e){}
+}
+
+async function backupRun(){
+  document.getElementById("bk-time").textContent = "备份中…";
+  try{ await j("/admin/backup/run", {method:"POST"}); }catch(e){}
+  await backupStatus();
+}
+
+async function regress(){
+  document.getElementById("regress-text").textContent = "回归执行中…";
+  try{
+    const d = await j("/admin/qa/regress");
+    const rate = Math.round((d.pass_rate || 0) * 100);
+    document.getElementById("regress-text").textContent = `通过 ${d.passed}/${d.total}（${rate}%）｜目标 ${Math.round(d.threshold*100)}%`;
+    document.getElementById("regress-bar").style.width = rate + "%";
+    document.getElementById("regress-detail").innerHTML = d.failures?.length
+      ? "失败示例：" + d.failures.slice(0,5).map(f=>`<div><code>${esc(f.question)}</code> → ${esc(f.status)}</div>`).join("")
+      : "全部通过。";
+  }catch(e){ document.getElementById("regress-text").textContent = "回归失败"; }
+}
+
+async function cases(){
+  try{
+    const d = await j("/demo/cases");
+    document.getElementById("chips").innerHTML = d.cases.map(c=>
+      `<span class="chip" onclick="ask('${esc(c.question)}')">${esc(c.type)}｜${esc(c.question)}</span>`).join("");
+    document.getElementById("cases").innerHTML = d.cases.map(c=>
+      `<li>${esc(c.type)}：<code>${esc(c.question)}</code></li>`).join("");
+  }catch(e){}
+}
+
+health(); kbStats(); backupStatus(); cases();
+setInterval(health, 15000);
+document.getElementById("q").addEventListener("keydown", e=>{ if(e.key === "Enter") ask(); });
+</script>
+</body>
+</html>
