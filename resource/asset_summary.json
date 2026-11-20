@@ -1,9 +1,9 @@
 {
-  "entities": 21564,
-  "entity_rows": 21564,
+  "entities": 34371,
+  "entity_rows": 34371,
   "relations": 153349,
-  "records": 8809,
-  "built_at": "2026-11-19T15:40:36",
+  "records": 21616,
+  "built_at": "2026-11-20T14:32:32",
   "labels": [
     "Disease",
     "Drug",

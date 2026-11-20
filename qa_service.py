@@ -15,6 +15,7 @@ from segment import build_words, load_dict
 logger = logging.getLogger("qa_service")
 
 INTENT_KEYWORDS = [
+    (schema.INTENT_ASK_CASE, ["病例", "病历", "病案", "案例"]),
     (schema.INTENT_ASK_DRUG, ["吃什么药", "用什么药", "吃啥药", "能不能吃", "能吃什么", "用药", "药物", "药品", "推荐药", "吃什么"]),
     (schema.INTENT_ASK_SYMPTOM, ["症状", "表现", "有哪些不适", "什么感觉", "不适"]),
     (schema.INTENT_ASK_CHECK, ["检查", "化验", "检测", "做什么查", "查什么", "检查项目"]),
@@ -28,6 +29,14 @@ INTENT_KEYWORDS = [
 
 # 题库扩到数万条后，回归默认按意图分层抽样，避免单次验证耗时过长
 REGRESS_SAMPLE = 400
+
+
+def _case_has_content(row: dict) -> bool:
+    """病例节点是否带有可用内容（ICD-10 补充节点只有名称，需跳过）。"""
+    return bool((row.get("desc") or "").strip() or row.get("prevent")
+                or [x for x in (row.get("drugs") or []) if x]
+                or [x for x in (row.get("symptoms") or []) if x]
+                or [x for x in (row.get("checks") or []) if x])
 
 
 class MedicalQA:
@@ -155,8 +164,10 @@ class MedicalQA:
         probe = text.replace(entity_text, "") if entity_text else text
         rule_intent, rule_conf = schema.INTENT_UNKNOWN, 0.0
         for intent, keywords in INTENT_KEYWORDS:
+            # “病例”类关键词跨在病名尾部（高血压病 + 例），必须用原文匹配，不能剔除实体
+            haystack = text if intent == schema.INTENT_ASK_CASE else probe
             for kw in keywords:
-                if kw in probe:
+                if kw in haystack:
                     rule_intent, rule_conf = intent, 0.96
                     break
             if rule_intent != schema.INTENT_UNKNOWN:
@@ -247,6 +258,85 @@ class MedicalQA:
             "paths": [f"{canonical}.prevent_text → {r['value']}" for r in items if r.get("value")],
         }
 
+    def query_case(self, entity: str, entity_id: str = "") -> dict:
+        """病例摘要：把疾病概述、症状、用药、检查、预防合并成一份结构化病例。"""
+        cypher = (
+            "MATCH (d:Disease {name: $name}) "
+            "OPTIONAL MATCH (d)-[:HAS_DRUG]->(drug:Drug) "
+            "OPTIONAL MATCH (d)-[:HAS_SYMPTOM]->(sym:Symptom) "
+            "OPTIONAL MATCH (d)-[:NEED_CHECK]->(chk:Check) "
+            "RETURN d.name AS canonical, d.desc AS desc, d.prevent_text AS prevent, d.source AS source, "
+            "collect(DISTINCT drug.name) AS drugs, collect(DISTINCT sym.name) AS symptoms, "
+            "collect(DISTINCT chk.name) AS checks"
+        )
+        # ICD-10 补充节点只有病名与编码，没有内容；按“最长前缀”回落到真正有内容的规范节点
+        prefix_cypher = (
+            "MATCH (d:Disease) WHERE $name STARTS WITH d.name AND d.name <> $name "
+            "WITH d, COUNT { (d)--() } AS rels ORDER BY rels DESC LIMIT 5 "
+            "OPTIONAL MATCH (d)-[:HAS_DRUG]->(drug:Drug) "
+            "OPTIONAL MATCH (d)-[:HAS_SYMPTOM]->(sym:Symptom) "
+            "OPTIONAL MATCH (d)-[:NEED_CHECK]->(chk:Check) "
+            "RETURN d.name AS canonical, d.desc AS desc, d.prevent_text AS prevent, d.source AS source, "
+            "collect(DISTINCT drug.name) AS drugs, collect(DISTINCT sym.name) AS symptoms, "
+            "collect(DISTINCT chk.name) AS checks, rels "
+            "ORDER BY (CASE WHEN coalesce(desc, '') <> '' THEN 1 ELSE 0 END) DESC, rels DESC LIMIT 1"
+        )
+        with self.driver.session() as session:
+            rows = []
+            for name in [entity, entity_id]:
+                if not name:
+                    continue
+                rows = session.run(cypher, name=name).data()
+                if rows and _case_has_content(rows[0]):
+                    break
+            if not rows or not _case_has_content(rows[0]):
+                rows = session.run(prefix_cypher, name=entity).data()
+            if not rows or not _case_has_content(rows[0]):
+                alias_row = session.run(
+                    "MATCH (d:Disease)-[:ALIAS_OF]->(a:Disease {name: $name}) RETURN d.name AS canonical LIMIT 1",
+                    name=entity,
+                ).single()
+                if alias_row:
+                    rows = session.run(cypher, name=alias_row["canonical"]).data()
+            canonical = rows[0]["canonical"] if rows else entity
+        row = rows[0] if rows else {}
+        drugs = [x for x in row.get("drugs") or [] if x][:10]
+        symptoms = [x for x in row.get("symptoms") or [] if x][:10]
+        checks = [x for x in row.get("checks") or [] if x][:10]
+        prevent = split_prevent(row.get("prevent"))[:4]
+        desc = (row.get("desc") or "").strip()
+        source = row.get("source") or ""
+
+        facts, paths = [], []
+        if desc:
+            facts.append(f"疾病概述：{desc[:120]}")
+            paths.append(f"{canonical}.desc → {desc[:40]}")
+        if symptoms:
+            facts.append(f"典型症状：{'、'.join(symptoms)}")
+            paths.extend(f"{canonical}-[:HAS_SYMPTOM]->{x}" for x in symptoms)
+        if drugs:
+            facts.append(f"常用药物：{'、'.join(drugs)}")
+            paths.extend(f"{canonical}-[:HAS_DRUG]->{x}" for x in drugs)
+        if checks:
+            facts.append(f"建议检查：{'、'.join(checks)}")
+            paths.extend(f"{canonical}-[:NEED_CHECK]->{x}" for x in checks)
+        if prevent:
+            facts.append(f"预防要点：{'；'.join(prevent)}")
+            paths.extend(f"{canonical}.prevent_text → {x}" for x in prevent)
+
+        answer = ""
+        if facts:
+            answer = f"「{canonical}」病例摘要：\n" + "\n".join(f"- {f}" for f in facts) + f"\n\n{schema.SAFETY_TAIL}"
+        evidence_rows = [{"value": f, "source": source} for f in facts]
+        return {
+            "canonical": canonical,
+            "rows": evidence_rows,
+            "facts": facts,
+            "cypher": cypher,
+            "paths": paths,
+            "answer": answer,
+        }
+
     # ---------- 5. 答案生成 ----------
     def answer(self, question: str, debug: bool = False) -> dict:
         t0 = time.time()
@@ -258,14 +348,22 @@ class MedicalQA:
         t3 = time.time()
 
         facts, rows, cypher, canonical, paths = [], [], "", entity["text"], []
-        if entity["text"] and intent["intent"] in schema.SUPPORTED_INTENTS:
+        # ---------- 病例摘要：一次返回概述/症状/用药/检查/预防 ----------
+        case_answer = ""
+        if entity["text"] and intent["intent"] == schema.INTENT_ASK_CASE:
+            result = self.query_case(entity["text"], entity.get("id", ""))
+        elif entity["text"] and intent["intent"] in schema.SUPPORTED_INTENTS:
             result = self.query(entity["text"], intent["intent"])
+        else:
+            result = None
+        if result:
             rows, cypher, canonical = result["rows"], result["cypher"], result["canonical"]
             paths = result.get("paths") or []
-            facts = [r["value"] for r in rows if r.get("value")]
+            facts = result.get("facts") or [r["value"] for r in rows if r.get("value")]
+            case_answer = result.get("answer", "")
         t4 = time.time()
 
-        status, answer = self._render(text, entity, intent, facts, rows, cypher, canonical)
+        status, answer = self._render(text, entity, intent, facts, rows, cypher, canonical, case_answer)
         total = round((time.time() - t0) * 1000, 1)
         response = {
             "question": question,
@@ -302,7 +400,7 @@ class MedicalQA:
         self._log(response)
         return response
 
-    def _render(self, text, entity, intent, facts, rows, cypher, canonical):
+    def _render(self, text, entity, intent, facts, rows, cypher, canonical, case_answer=""):
         # 1) 高风险优先（安全优先于作答）；仅剔除疾病名，避免“中毒/儿童”等病名误触急症兜底，
         #    而症状描述（如“胸闷气短”）仍需保留以触发安全提示
         probe = text
@@ -329,7 +427,10 @@ class MedicalQA:
         # 5) 空结果：不编造
         if not facts:
             return "empty", schema.FALLBACK_EMPTY.format(entity=canonical)
-        # 6) 正常模板
+        # 6) 病例摘要：多段文本一次性返回
+        if intent["intent"] == schema.INTENT_ASK_CASE:
+            return "ok", case_answer or schema.FALLBACK_EMPTY.format(entity=canonical)
+        # 7) 正常模板
         template = schema.ANSWER_TEMPLATES[intent["intent"]]
         values = "、".join(facts[:12])
         return "ok", template.format(entity=canonical, values=values, tail=schema.SAFETY_TAIL)

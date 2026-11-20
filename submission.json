@@ -3,8 +3,8 @@
   "name": "hyw",
   "class": "实验六",
   "scheme": "A",
-  "submitted_at": "2026-11-19T15:41:34+08:00",
+  "submitted_at": "2026-11-20T14:32:44+08:00",
   "repo_url": "https://github.com/linglongtou/---.git",
   "notes": "备份默认 BACKUP_DRY_RUN=true，仅生成备份包与敏感扫描报告；启用推送需配置 BACKUP_REPO 与 Deploy Key。submitted_at 为最近一次全量验证通过时间（verify 13/13 PASS、400 条回归 400/400、2000 条压测 2000/2000）。integrity_hash 为源代码目录（排除 .env、models、logs、backups、evidence、__pycache__、*.pt 与 submission.json）按相对路径排序后拼接内容的 SHA-256。",
-  "integrity_hash": "a8f506466e49377b2d0a4e301b2c5ad4fe6c6461b2fe7a349ff68853e748f033"
+  "integrity_hash": "63668e08f13e2ac8bfe3e6cde0d6b6c9f12200f8cf5a0740c0c5f5a3a49b1485"
 }

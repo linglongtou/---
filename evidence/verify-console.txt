@@ -7,19 +7,18 @@
 [PASS] backup running
 [PASS] 1 容器健康 由启动脚本执行 docker compose ps 判定
 [PASS] 2 数据库连通 mongo ok；neo4j ok
-[PASS] 3 图谱完整性 nodes=21993；rels=153347；constraints=5；非Disease起点关系=0；重跑节点 21993->21993
+[PASS] 3 图谱完整性 nodes=34800；rels=153347；constraints=5；非Disease起点关系=0；重跑节点 34800->34800
 [PASS] 4 问答回归 抽样通过 400/400 (100.0%) 题库总数 33954 目标≥95%
 [PASS] 5 安全兜底·ok 风热感冒吃什么药 -> ok
 [PASS] 5 安全兜底·empty 量子纠缠怎么影响股票 -> empty
 [PASS] 5 安全兜底·safety 孕妇胸闷气短怎么办 -> safety
 [PASS] 5 安全兜底·clarify 那个东西能不能吃 -> clarify
 [PASS] 5 安全兜底（合计） {"ok": "ok", "empty": "empty", "safety": "safety", "clarify": "clarify"}
-[PASS] 6 自动入库 首次added=1 questions=4 节点21992->21993；二次added=0 节点21993->21993 题库33954->33954
-[PASS] 7 备份与敏感扫描 status=dry_run files=47 hits=0 package=backups/backup-20261119-154039.tar.gz
+[PASS] 6 自动入库 首次added=1 questions=4 节点34799->34800；二次added=0 节点34800->34800 题库33954->33954
+[PASS] 7 备份与敏感扫描 status=dry_run files=49 hits=0 package=backups/backup-20261120-143236.tar.gz
 [PASS] 8 演示可达 / ok；/manifest.json ok；/demo/cases ok；/health ok；/ask 两次一致=True
 [PASS] S 静态检查 S2 compileall rc=0；S3 缺失=无
 
-结果：13/13 通过，耗时 29.4s，日志 verify-20261119-154042.log
+结果：13/13 通过，耗时 54.0s，日志 verify-20261120-143244.log
 
-验证结束，退出码 0，日志：logs/verify-20261119-1540.log
-
+验证结束，退出码 0，日志：logs/verify-20261120-1431.log

@@ -31,8 +31,17 @@ macOS / Linux：
 - 位置：`data/structured/疾病结构化数据_症状药物检查.jsonl`；根目录同名文件为数据提供方产出
 - 字段：`symptom` / `drug` / `check` 直接转为 `HAS_SYMPTOM` / `HAS_DRUG` / `NEED_CHECK` 关系；`prevent` 是长文本，存为 `Disease.prevent_text` 属性（不建 Prevent 实体，避免数万条长句污染词典），问答时按换行/分号/句号切条返回
 - 幂等：`structured.py` 以 `url = structured://<疾病名>` 为唯一键 upsert 到 `clean_disease`，重复启动数量不增；疾病数少于结构化条数时自动全量重建图谱
-- 图谱规模：21,993 节点 / 153,347 关系（Disease 8,808、Drug 3,804、Symptom 6,004、Check 3,358、Prevent 19），建图使用 `UNWIND` 批量 `MERGE`，15 万关系约 10 秒完成
+- 图谱规模：34,800 节点 / 153,347 关系（Disease 21,615、Drug 3,804、Symptom 6,004、Check 3,358、Prevent 19），建图使用 `UNWIND` 批量 `MERGE`，15 万关系约 10 秒完成
 - 题库：由关系与 `prevent_text` 属性生成 33,954 条，回归默认按意图分层抽样 400 条（全量逐条耗时过长）
+
+### ICD-10 中文病名对齐（Disease 突破 1 万）
+
+- 来源：`icd10-dictionary-crawler`（Gitee `binlily/icd10-dictionary-crawler`，Apache-2.0），三列 `[中文病名, ICD编码, 拼音缩写]`
+- 位置：`data/icd10/icd-10.csv` + `LICENSE`；导入脚本 `icd10.py`，只保留 2–20 位纯中文病名，剔除「检查/化验/手术/治疗/预防」等非疾病后缀，同名保留首个编码
+- 只建病名节点、不造关系：`MERGE (d:Disease {name})` + `source="ICD-10"` + `icd10=<编码>` + `extracted=true`，12,500 个新病名不附带任何关系，避免把无依据的症状/药物挂到权威编码上
+- 幂等：Mongo 以 `url=icd10://<病名>` upsert，重复执行不新增；图谱 `MERGE` 保证重跑节点数不翻倍
+- 结果：Disease 8,808 → 21,615，总节点 34,800；题库重建 33,960 → 去重 33,954；`verify.ps1` 13/13 PASS
+- 说明：ICD-10 节点只有病名与编码，问答命中时按「最长前缀」回落到有内容的规范节点（如「高血压病」→「高血压」），不编造内容
 
 ### 图谱放大后的五处修正
 
@@ -110,8 +119,9 @@ macOS / Linux：
 | 检查与预防 | 预防措施 | 已实现 `ask_prevent` |
 | 检查与预防 | 相关检查 | 已实现 `ask_check` |
 | 检查与预防 | 治疗周期 | 待扩展（疾病节点 `cycle` 属性） |
+| 病例 | 病例摘要 | 已实现 `ask_case`（概述 + 症状 + 用药 + 检查 + 预防一次返回） |
 
-第一版实现 4 类；其余 5 类在接口中显式返回「待扩展」并给出扩展路径，不静默缺失。
+已实现 5 类；其余 5 类在接口中显式返回「待扩展」并给出扩展路径，不静默缺失。
 
 ## 演示流程（10 步）
 
