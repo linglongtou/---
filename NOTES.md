@@ -60,6 +60,7 @@ docker compose run -d --name medqa-ingest-full api python -u tools/batch_ingest.
     → 本地 Qwen3-Embedding-0.6B（ONNX int8，1024 维）批量编码 → Qdrant upsert（chunk_id 幂等）
 在线：问句 → 0.6B 编码（带 Instruct 前缀）→ 向量 ANN + entities 过滤（空则降级纯向量）
     → top-k 证据 → 在线 API 生成 → 引用覆盖校验 → 4 级兜底 → qa_logs
+      长病例（>120 字）按句切片分别编码检索，命中按最高分合并，返回 case_chunks 段数
 常驻：watchdog 监听 inbox + APScheduler 定时同步 + 每日备份（默认 dry-run）
 ```
 
@@ -93,6 +94,12 @@ docker compose run -d --name medqa-ingest-full api python -u tools/batch_ingest.
 所有回答固定带「仅供参考 / 遵医嘱 / 及时就医」提示。
 
 `LLM_MOCK=true`（当前 `.env` 默认）时不调用外部模型，直接摘录检索片段原句并标注引用编号作答——抽取式，不生成任何新内容，用于没有 Key 时的联调与验收；配好真实 Key 后设为 `false` 即切回在线生成。
+
+## 长文本病例切片
+
+病例叙述通常远超单句，整段压成一个向量会让真正相关的片段被稀释。`rag/pipeline.py` 对超过 120 字的问句按 `。！？；换行` 切段（每段 ≤120 字、最多 6 段），逐段编码并分别检索，同一 chunk 只保留最高分，最后取 top-k 生成答案；响应中多出 `case_chunks` 字段表示实际切片数。
+
+实测：122 字病例问句 → `case_chunks=2`，`status=ok`，五段耗时齐全；短问句不切片，行为与原来一致。
 
 ## 与方案 A 并行运行的端口约定
 

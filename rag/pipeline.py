@@ -29,6 +29,31 @@ FALLBACKS = {
 HIGH_RISK = ("孕妇", "怀孕", "哺乳", "婴儿", "胸痛", "胸闷", "气短", "呼吸困难",
              "昏迷", "抽搐", "大出血", "休克", "自杀", "中毒", "高热不退", "意识不清")
 
+# 长文本病例：超过阈值按句子切片，分别检索后按分数合并，避免整段病例被压成一个向量
+CASE_SPLIT_THRESHOLD = 120
+CASE_CHUNK_MAX = 120
+CASE_CHUNK_LIMIT = 6
+
+
+def split_case(text: str) -> list[str]:
+    """按句号/问号/分号/换行把病例切成 ≤120 字的片段，最多 6 段。"""
+    chunks, buf = [], ""
+    for part in re.split(r"(?<=[。！？；\n])", text or ""):
+        part = part.strip()
+        if not part:
+            continue
+        if len(buf) + len(part) <= CASE_CHUNK_MAX:
+            buf += part
+        else:
+            if buf:
+                chunks.append(buf)
+            buf = part[:CASE_CHUNK_MAX]
+        if len(chunks) >= CASE_CHUNK_LIMIT:
+            break
+    if buf and len(chunks) < CASE_CHUNK_LIMIT:
+        chunks.append(buf)
+    return chunks or [text[:CASE_CHUNK_MAX]]
+
 
 class Timer:
     """分段计时：embed / search / llm / verify + total。"""
@@ -51,8 +76,8 @@ class Timer:
 
 
 def result(answer: str, status: str, timings: dict, question: str = "",
-           entities: list | None = None, evidence: list | None = None) -> dict:
-    return {
+           entities: list | None = None, evidence: list | None = None, chunks: int = 0) -> dict:
+    data = {
         "status": status,
         "answer": answer,
         "question": question,
@@ -62,6 +87,9 @@ def result(answer: str, status: str, timings: dict, question: str = "",
         "timings": timings,
         "safety_notice": SAFETY_NOTE,
     }
+    if chunks > 1:
+        data["case_chunks"] = chunks
+    return data
 
 
 def match_entities(question: str, entities: list[str] | None = None) -> list[str]:
@@ -105,9 +133,11 @@ def rag_answer(question: str) -> dict:
     if not question:
         return result(FALLBACKS["clarify"], "clarify", timer.dump(), question)
 
+    # 长病例切片：病例叙述通常远超单句，按句切段分别编码检索，再按相似度合并去重
+    case_chunks = split_case(question) if len(question) > CASE_SPLIT_THRESHOLD else [question]
     try:
         with timer.step("embed"):
-            dense = embed.encode_query(question)
+            vectors = [embed.encode_query(chunk) for chunk in case_chunks]
     except Exception as exc:
         logger.error("embed_failed %s", exc)
         return result(FALLBACKS["api_error"], "api_error", timer.dump(), question)
@@ -115,7 +145,15 @@ def rag_answer(question: str) -> dict:
     entities = match_entities(question)
     try:
         with timer.step("search"):
-            hits, degraded = store.hybrid_search(dense, entities, RAG_TOP_K)
+            best, degraded = {}, False
+            for vector in vectors:
+                chunk_hits, chunk_degraded = store.hybrid_search(vector, entities, RAG_TOP_K)
+                degraded = degraded or chunk_degraded
+                for hit in chunk_hits:
+                    old = best.get(hit.id)
+                    if old is None or float(hit.score) > float(old.score):
+                        best[hit.id] = hit
+            hits = sorted(best.values(), key=lambda h: float(h.score), reverse=True)[:RAG_TOP_K]
     except Exception as exc:
         logger.error("search_failed %s", exc)
         return result(FALLBACKS["empty"], "empty", timer.dump(), question, entities)
@@ -183,4 +221,4 @@ def rag_answer(question: str) -> dict:
                   "degraded": degraded,
                   "evidence": [{"source": e["source"], "section": e["section"], "score": e["score"]}
                                for e in evidence]})
-    return result(answer, "ok", timings, question, entities, evidence)
+    return result(answer, "ok", timings, question, entities, evidence, len(case_chunks))

@@ -123,6 +123,17 @@ def split_blocks(text: str, size: int = 512, overlap: int = 64) -> list[str]:
     return [b for b in out if b.strip()]
 
 
+def split_markdown(text: str) -> list[str]:
+    """Markdown 按 ## 小节硬分块：一个知识点一个 chunk，避免短小节被合并、标题与实体错位。"""
+    text = re.sub(r"\A\s*#\s+[^\n]*\n", "", text)  # 去掉文首一级标题
+    blocks: list[str] = []
+    for part in re.split(r"\n(?=##\s)", text):
+        part = part.strip()
+        if part:
+            blocks.extend(split_blocks(part))
+    return blocks
+
+
 def split_and_tag(path: Path) -> list[dict]:
     text = read_text(path)
     if not text.strip():
@@ -132,6 +143,8 @@ def split_and_tag(path: Path) -> list[dict]:
     if path.suffix.lower() in {".csv", ".jsonl"}:
         # 结构化问答：一条记录一个 chunk，绝不跨题合并，保证引用不串题
         blocks = [b.strip() for b in text.split("\n\n") if b.strip()]
+    elif path.suffix.lower() == ".md":
+        blocks = split_markdown(text)
     else:
         blocks = split_blocks(text)
     for i, block in enumerate(blocks):

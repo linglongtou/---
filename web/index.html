@@ -46,11 +46,12 @@ const $=s=>document.querySelector(s);
 async function init(){
   try{
     const h=await (await fetch("/health")).json();
-    $("#health").innerHTML=`组件状态　<span class="dot ${h.qdrant.ok?'ok':''}"></span>Qdrant (${h.qdrant.points} 点)　<span class="dot ${h.embedding.ok?'ok':''}"></span>Embedding 0.6B　<span class="dot ${h.llm_api.configured?'ok':''}"></span>LLM API ${h.llm_api.configured?'已配置':'未配置'} (${h.llm_api.model||'—'})`;
+    $("#health").innerHTML=`组件状态　<span class="dot ${h.qdrant.ok?'ok':''}"></span>Qdrant (${h.qdrant.points} 点)　<span class="dot ${h.embedding.ok?'ok':''}"></span>Embedding 0.6B　<span class="dot ${h.llm_api.configured?'ok':''}"></span>LLM API ${h.llm_api.mock?'Mock·抽取式':h.llm_api.configured?'已配置':'未配置'} (${h.llm_api.model||'—'})`;
   }catch(e){ $("#health").textContent="健康检查失败："+e; }
   const cs=await (await fetch("/demo/cases")).json();
   $("#cases").innerHTML=cs.map(c=>`<button onclick="quick('${c}')">${c}</button>`).join("");
   stats();
+  const q0=new URLSearchParams(location.search).get("q"); if(q0){ $("#q").value=q0; await ask(); }
 }
 function quick(q){ $("#q").value=q; ask(); }
 async function ask(){
