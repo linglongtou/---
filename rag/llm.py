@@ -34,10 +34,11 @@ def configured() -> bool:
 
 
 def _first_sentence(text: str) -> str:
-    parts = [s.strip() for s in re.split(r"(?<=[。！？])", text or "")]
+    # 引用校验把 。！？；\n 都当句末，抽取时同样切开，保证每个 bullet 只有一句、只挂一个引用
+    parts = [s.strip() for s in re.split(r"(?<=[。！？；\n])", text or "")]
     for part in parts:
         if len(part) >= 10:
-            return part.rstrip("。！？")
+            return part.rstrip("。！？；")
     return ""
 
 
@@ -48,6 +49,9 @@ def mock_generate(hits: list) -> str:
     for i, h in enumerate(hits, 1):
         body = "\n".join(line for line in (h.payload.get("text") or "").splitlines()
                          if line.strip() and not line.lstrip().startswith("#"))
+        # 结构化问答优先摘录「答：」之后的结论句，而不是患者主诉
+        if "答：" in body:
+            body = body.split("答：", 1)[1]
         sentence = _first_sentence(body)
         if not sentence:
             continue

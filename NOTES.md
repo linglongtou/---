@@ -40,6 +40,8 @@ docker compose run -d --name medqa-ingest-full api python -u tools/batch_ingest.
 
 或在演示页点「立即同步」/ 调 `POST /admin/kb/sync`。
 
+当前知识库：`data/corpus/` 全文（8 篇 markdown + `医药问答数据集_10000条.jsonl`）全量入库，Qdrant 共 **10,103** 个 chunk（结构化问答一条记录一个 chunk）。全量编码约 1 小时（实测 350ms/chunk，8 线程），期间点数长时间停在旧值属正常，编码完成后一次性分批 upsert。
+
 ## 全量验证
 
 ```powershell
@@ -50,7 +52,7 @@ docker compose run -d --name medqa-ingest-full api python -u tools/batch_ingest.
 ./verify.sh
 ```
 
-输出 4 项静态检查（S1–S4）+ 8 项运行判据（V1–V8）的 PASS/FAIL，并写入 `logs/verify-<时间戳>.log`。
+输出 4 项静态检查（S1–S4）+ 8 项运行判据（V1–V8）+ 3 项问答性能判据（B-V1/B-V2/B-V4），共 15 项的 PASS/FAIL，并写入 `logs/verify-<时间戳>.log`。全量 10,103 点下实测 15/15 PASS，embed+search 65ms。
 
 ## 核心链路
 
