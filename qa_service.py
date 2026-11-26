@@ -1,0 +1,588 @@
+"""在线问答服务：预处理 -> 实体识别 -> 意图分类 -> 参数化 Cypher -> 模板答案 + 4 级兜底。"""
+import json
+import logging
+import time
+from datetime import datetime
+
+from neo4j import GraphDatabase
+from pymongo import MongoClient
+
+import config
+import schema
+from clean import clean_text, split_prevent
+from segment import build_words, load_dict
+
+logger = logging.getLogger("qa_service")
+
+INTENT_KEYWORDS = [
+    (schema.INTENT_ASK_CASE, ["病例", "病历", "病案", "案例"]),
+    (schema.INTENT_ASK_DRUG, ["吃什么药", "用什么药", "吃啥药", "能不能吃", "能吃什么", "用药", "药物", "药品", "推荐药", "吃什么"]),
+    (schema.INTENT_ASK_SYMPTOM, ["症状", "表现", "有哪些不适", "什么感觉", "不适"]),
+    (schema.INTENT_ASK_CHECK, ["检查", "化验", "检测", "做什么查", "查什么", "检查项目"]),
+    (schema.INTENT_ASK_PREVENT, ["预防", "避免", "防止", "怎么防"]),
+    (schema.INTENT_ASK_INTERACTION, ["相互作用", "同服", "一起吃", "配伍"]),
+    (schema.INTENT_ASK_POSSIBLE_DISEASE, ["可能是什么病", "可能是什么疾病", "是什么病", "是什么疾病",
+                                          "什么病", "什么疾病", "可能得什么", "是什么原因", "什么原因"]),
+    (schema.INTENT_ASK_COMPLICATION, ["并发症", "会引发什么"]),
+    (schema.INTENT_ASK_PLAN, ["治疗方案", "怎么治", "如何治疗", "治疗办法", "治疗方法"]),
+    (schema.INTENT_ASK_CYCLE, ["治疗周期", "治疗多久", "治多久", "多久能好", "多久治好", "多长时间", "疗程", "恢复时间"]),
+]
+
+# 题库扩到数万条后，回归默认按意图分层抽样，避免单次验证耗时过长
+REGRESS_SAMPLE = 400
+
+
+def _case_has_content(row: dict) -> bool:
+    """病例节点是否带有可用内容（ICD-10 补充节点只有名称，需跳过）。"""
+    return bool((row.get("desc") or "").strip() or row.get("prevent")
+                or [x for x in (row.get("drugs") or []) if x]
+                or [x for x in (row.get("symptoms") or []) if x]
+                or [x for x in (row.get("checks") or []) if x])
+
+
+class MedicalQA:
+    def __init__(self):
+        self.entity_dict = load_dict()
+        self.words, self.max_len = build_words(self.entity_dict)
+        self.sorted_entities = sorted(self.entity_dict.items(), key=lambda x: len(x[0]), reverse=True)
+        self.dict_mtime = config.DICT_PATH.stat().st_mtime if config.DICT_PATH.exists() else 0.0
+        self.driver = GraphDatabase.driver(config.NEO4J_URI, auth=(config.NEO4J_USER, config.NEO4J_PASSWORD))
+        self.mongo = MongoClient(config.MONGO_URI, serverSelectionTimeoutMS=5000)
+        self.intent_model, self.ner_model, self.vocab, self.intent_labels, self.ner_tags = self._load_models()
+
+    def _refresh_dict(self):
+        """自动入库会重建词典，这里按 mtime 热加载，避免重启服务。"""
+        try:
+            mtime = config.DICT_PATH.stat().st_mtime
+        except OSError:
+            return
+        if mtime == self.dict_mtime:
+            return
+        self.entity_dict = load_dict()
+        self.words, self.max_len = build_words(self.entity_dict)
+        self.sorted_entities = sorted(self.entity_dict.items(), key=lambda x: len(x[0]), reverse=True)
+        self.dict_mtime = mtime
+        logger.info("entity dict reloaded: %s entries", len(self.entity_dict))
+
+    # ---------- 模型（可选，缺失时自动退回词典 / 规则） ----------
+    def _load_models(self):
+        vocab_path = config.MODEL_DIR / "vocab.json"
+        intent_path = config.MODEL_DIR / "intent_best.pt"
+        ner_path = config.MODEL_DIR / "ner_best.pt"
+        if not (vocab_path.exists() and intent_path.exists()):
+            return None, None, {}, [], []
+        try:
+            import torch
+            from train import BiLSTM_NER, TextCNN
+
+            with vocab_path.open("r", encoding="utf-8") as f:
+                vocab = json.load(f)
+            with (config.MODEL_DIR / "intent_labels.json").open("r", encoding="utf-8") as f:
+                intent_labels = json.load(f)
+            intent_model = TextCNN(len(vocab), 64, len(intent_labels))
+            intent_model.load_state_dict(torch.load(intent_path, map_location="cpu", weights_only=True))
+            intent_model.eval()
+            ner_model, ner_tags = None, []
+            if ner_path.exists():
+                with (config.MODEL_DIR / "ner_tags.json").open("r", encoding="utf-8") as f:
+                    ner_tags = json.load(f)
+                ner_model = BiLSTM_NER(len(vocab), 64, 128, len(ner_tags))
+                ner_model.load_state_dict(torch.load(ner_path, map_location="cpu", weights_only=True))
+                ner_model.eval()
+            logger.info("models loaded: intent=%s ner=%s", bool(intent_model), bool(ner_model))
+            return intent_model, ner_model, vocab, intent_labels, ner_tags
+        except Exception as exc:
+            logger.warning("model load failed, fallback to rules: %s", exc)
+            return None, None, {}, [], []
+
+    # ---------- 1. 预处理 ----------
+    def preprocess(self, question: str) -> str:
+        text = clean_text(question)
+        text = text.replace("？", "?").replace("，", ",")
+        return text.strip()
+
+    # ---------- 2. 实体识别（词典最长匹配为主，BiLSTM 兜底） ----------
+    def ner(self, text: str) -> dict:
+        self._refresh_dict()
+        # 词典扩大到数万实体后，同一问句可能同时命中症状/药物与疾病，优先按疾病作答
+        disease_hit = other_hit = None
+        for entity, info in self.sorted_entities:
+            if not entity or entity not in text:
+                continue
+            hit = {"text": entity, "type": info.get("type", "UNKNOWN"), "id": info.get("id", entity), "source": "dict"}
+            if info.get("type") == schema.LABEL_DISEASE:
+                if disease_hit is None or len(entity) > len(disease_hit["text"]):
+                    disease_hit = hit
+            elif other_hit is None or len(entity) > len(other_hit["text"]):
+                other_hit = hit
+        best = disease_hit or other_hit
+        if best:
+            best["confidence"] = round(min(0.99, 0.94 + 0.01 * len(best["text"])), 2)
+            return best
+        if self.ner_model is not None:
+            hit = self._ner_by_model(text)
+            if hit:
+                return hit
+        return {"text": "", "type": "UNKNOWN", "id": None, "source": "none", "confidence": 0.0}
+
+    def _ner_by_model(self, text: str):
+        try:
+            import torch
+
+            ids = [self.vocab.get(ch, self.vocab.get("<UNK>", 1)) for ch in text][: config.MAX_SEQ_LEN]
+            if not ids:
+                return None
+            x = torch.tensor([ids], dtype=torch.long)
+            with torch.no_grad():
+                pred = self.ner_model(x).argmax(-1)[0].tolist()
+            span, spans = [], []
+            for ch, tag_id in zip(text, pred):
+                tag = self.ner_tags[tag_id]
+                if tag.startswith("B-"):
+                    if span:
+                        spans.append(span)
+                    span = [(ch, tag[2:])]
+                elif tag.startswith("I-") and span:
+                    span.append((ch, tag[2:]))
+                else:
+                    if span:
+                        spans.append(span)
+                    span = []
+            if span:
+                spans.append(span)
+            if not spans:
+                return None
+            chars, label = max(spans, key=len), ""
+            if chars:
+                label = chars[0][1]
+            entity = "".join(c for c, _ in chars)
+            # 模型会对整句输出长 span（幻觉实体），过长、占问句大半或含疑问词的一律丢弃
+            too_long = len(entity) >= max(6, int(len(text) * 0.6))
+            if not entity or len(entity) > 12 or entity == text or too_long:
+                return None
+            if any(w in entity for w in ("怎么", "如何", "什么", "吗", "呢", "请问")):
+                return None
+            return {"text": entity, "type": label, "id": entity, "source": "bilstm", "confidence": 0.90}
+        except Exception as exc:
+            logger.warning("ner model failed: %s", exc)
+            return None
+
+    # ---------- 3. 意图分类（规则高精度优先，TextCNN 兜底） ----------
+    def classify(self, text: str, entity_text: str = "") -> dict:
+        # 疾病名本身可能含“药物/中毒/儿童”等词，规则匹配先剔除实体避免误判意图
+        probe = text.replace(entity_text, "") if entity_text else text
+        rule_intent, rule_conf = schema.INTENT_UNKNOWN, 0.0
+        for intent, keywords in INTENT_KEYWORDS:
+            # “病例”类关键词跨在病名尾部（高血压病 + 例），必须用原文匹配，不能剔除实体
+            haystack = text if intent == schema.INTENT_ASK_CASE else probe
+            for kw in keywords:
+                if kw in haystack:
+                    rule_intent, rule_conf = intent, 0.96
+                    break
+            if rule_intent != schema.INTENT_UNKNOWN:
+                break
+
+        model_intent, model_conf = self._classify_by_model(text)
+
+        if rule_intent in schema.SUPPORTED_INTENTS:
+            return {"intent": rule_intent, "confidence": rule_conf, "source": "rule"}
+        if rule_intent in schema.PENDING_INTENTS:
+            return {"intent": rule_intent, "confidence": rule_conf, "source": "rule"}
+        if model_intent and model_conf >= config.INTENT_CONF_THRESHOLD:
+            return {"intent": model_intent, "confidence": model_conf, "source": "textcnn"}
+        if rule_intent != schema.INTENT_UNKNOWN:
+            return {"intent": rule_intent, "confidence": rule_conf, "source": "rule"}
+        return {"intent": schema.INTENT_UNKNOWN, "confidence": 0.0, "source": "none"}
+
+    def _classify_by_model(self, text: str):
+        if self.intent_model is None:
+            return None, 0.0
+        try:
+            import torch
+
+            ids = [self.vocab.get(ch, self.vocab.get("<UNK>", 1)) for ch in text][: config.MAX_SEQ_LEN]
+            ids += [self.vocab.get("<PAD>", 0)] * (config.MAX_SEQ_LEN - len(ids))
+            x = torch.tensor([ids], dtype=torch.long)
+            with torch.no_grad():
+                prob = torch.softmax(self.intent_model(x), dim=-1)[0]
+            index = int(prob.argmax())
+            return self.intent_labels[index], round(float(prob[index]), 4)
+        except Exception as exc:
+            logger.warning("intent model failed: %s", exc)
+            return None, 0.0
+
+    # ---------- 4. 参数化 Cypher 查询 ----------
+    def query(self, entity: str, intent: str) -> dict:
+        if intent == schema.INTENT_ASK_PREVENT:
+            return self._query_prevent(entity)
+        if intent in schema.PROP_QUERY:
+            return self._query_prop(entity, *schema.PROP_QUERY[intent])
+        if intent == schema.INTENT_ASK_POSSIBLE_DISEASE:
+            return self._query_possible_disease(entity)
+        spec = schema.INTENT_QUERY[intent]
+        relation, label = spec["relation"], spec["target_label"]
+        cypher = (
+            f"MATCH (d:Disease {{name: $name}})-[r:{relation}]->(m:{label}) "
+            "RETURN m.name AS value, m.source AS source ORDER BY m.name LIMIT 50"
+        )
+        with self.driver.session() as session:
+            canonical = entity
+            rows = session.run(cypher, name=canonical).data()
+            if not rows:
+                alias_row = session.run(
+                    "MATCH (d:Disease)-[:ALIAS_OF]->(a:Disease {name: $name}) RETURN d.name AS canonical LIMIT 1",
+                    name=entity,
+                ).single()
+                if alias_row:
+                    canonical = alias_row["canonical"]
+                    rows = session.run(cypher, name=canonical).data()
+        return {
+            "canonical": canonical,
+            "rows": rows,
+            "cypher": cypher,
+            "paths": [f"{canonical}-[:{relation}]->{r['value']}" for r in rows if r.get("value")],
+        }
+
+    def _query_prevent(self, entity: str) -> dict:
+        """预防措施以长文本属性存储，按换行/分号切条；种子数据的 PREVENTS 关系作为兜底。"""
+        cypher = "MATCH (d:Disease {name: $name}) RETURN d.prevent_text AS value, d.source AS source"
+        rel_cypher = "MATCH (d:Disease {name: $name})-[:PREVENTS]->(p:Prevent) RETURN p.name AS value, p.source AS source ORDER BY p.name LIMIT 20"
+        with self.driver.session() as session:
+            canonical = entity
+            rows = session.run(cypher, name=canonical).data()
+            if not any(r.get("value") for r in rows):
+                alias_row = session.run(
+                    "MATCH (d:Disease)-[:ALIAS_OF]->(a:Disease {name: $name}) RETURN d.name AS canonical LIMIT 1",
+                    name=entity,
+                ).single()
+                if alias_row:
+                    canonical = alias_row["canonical"]
+                    rows = session.run(cypher, name=canonical).data()
+            rel_rows = session.run(rel_cypher, name=canonical).data()
+        items = []
+        for row in rows:
+            for part in split_prevent(row.get("value")):
+                items.append({"value": part, "source": row.get("source")})
+        items.extend(rel_rows)
+        return {
+            "canonical": canonical,
+            "rows": items,
+            "cypher": cypher,
+            "paths": [f"{canonical}.prevent_text → {r['value']}" for r in items if r.get("value")],
+        }
+
+    def _query_prop(self, entity: str, prop: str, cn: str) -> dict:
+        """治疗方案 / 治疗周期直接读疾病节点属性（cure_way / cure_lasttime）。"""
+        def norm(value) -> str:
+            # 有些疾病该字段是列表（多条治疗方式），统一拼成文本
+            if isinstance(value, (list, tuple)):
+                return "、".join(str(x).strip() for x in value if str(x).strip())
+            return str(value).strip() if value is not None else ""
+
+        cypher = f"MATCH (d:Disease {{name: $name}}) RETURN d.{prop} AS value, d.source AS source"
+        with self.driver.session() as session:
+            canonical = entity
+            rows = [r for r in session.run(cypher, name=canonical).data() if norm(r.get("value"))]
+            if not rows:
+                alias_row = session.run(
+                    "MATCH (d:Disease)-[:ALIAS_OF]->(a:Disease {name: $name}) RETURN d.name AS canonical LIMIT 1",
+                    name=entity,
+                ).single()
+                if alias_row:
+                    canonical = alias_row["canonical"]
+                    rows = [r for r in session.run(cypher, name=canonical).data() if norm(r.get("value"))]
+        for row in rows:
+            row["value"] = norm(row.get("value"))
+        return {
+            "canonical": canonical,
+            "rows": rows,
+            "cypher": cypher,
+            "paths": [f"{canonical}.{prop} → {r['value']}" for r in rows],
+        }
+
+    def _query_possible_disease(self, entity: str) -> dict:
+        """症状 → 可能疾病：反向遍历 Symptom<-HAS_SYMPTOM-Disease，先精确后模糊。"""
+        exact = (
+            "MATCH (s:Symptom {name: $name})<-[:HAS_SYMPTOM]-(d:Disease) "
+            "RETURN DISTINCT d.name AS value, d.source AS source ORDER BY d.name LIMIT 12"
+        )
+        fuzzy = (
+            "MATCH (s:Symptom)<-[:HAS_SYMPTOM]-(d:Disease) WHERE s.name CONTAINS $name "
+            "RETURN DISTINCT d.name AS value, d.source AS source ORDER BY d.name LIMIT 12"
+        )
+        with self.driver.session() as session:
+            rows = session.run(exact, name=entity).data()
+            cypher = exact
+            if not rows:
+                rows = session.run(fuzzy, name=entity).data()
+                cypher = fuzzy
+        return {
+            "canonical": entity,
+            "rows": rows,
+            "cypher": cypher,
+            "paths": [f"{r['value']}-[:HAS_SYMPTOM]->{entity}" for r in rows if r.get("value")],
+        }
+
+    def query_case(self, entity: str, entity_id: str = "") -> dict:
+        """病例摘要：把疾病概述、症状、用药、检查、预防合并成一份结构化病例。"""
+        cypher = (
+            "MATCH (d:Disease {name: $name}) "
+            "OPTIONAL MATCH (d)-[:HAS_DRUG]->(drug:Drug) "
+            "OPTIONAL MATCH (d)-[:HAS_SYMPTOM]->(sym:Symptom) "
+            "OPTIONAL MATCH (d)-[:NEED_CHECK]->(chk:Check) "
+            "RETURN d.name AS canonical, d.desc AS desc, d.prevent_text AS prevent, d.source AS source, "
+            "collect(DISTINCT drug.name) AS drugs, collect(DISTINCT sym.name) AS symptoms, "
+            "collect(DISTINCT chk.name) AS checks"
+        )
+        # ICD-10 补充节点只有病名与编码，没有内容；按“最长前缀”回落到真正有内容的规范节点
+        prefix_cypher = (
+            "MATCH (d:Disease) WHERE $name STARTS WITH d.name AND d.name <> $name "
+            "WITH d, COUNT { (d)--() } AS rels ORDER BY rels DESC LIMIT 5 "
+            "OPTIONAL MATCH (d)-[:HAS_DRUG]->(drug:Drug) "
+            "OPTIONAL MATCH (d)-[:HAS_SYMPTOM]->(sym:Symptom) "
+            "OPTIONAL MATCH (d)-[:NEED_CHECK]->(chk:Check) "
+            "RETURN d.name AS canonical, d.desc AS desc, d.prevent_text AS prevent, d.source AS source, "
+            "collect(DISTINCT drug.name) AS drugs, collect(DISTINCT sym.name) AS symptoms, "
+            "collect(DISTINCT chk.name) AS checks, rels "
+            "ORDER BY (CASE WHEN coalesce(desc, '') <> '' THEN 1 ELSE 0 END) DESC, rels DESC LIMIT 1"
+        )
+        with self.driver.session() as session:
+            rows = []
+            for name in [entity, entity_id]:
+                if not name:
+                    continue
+                rows = session.run(cypher, name=name).data()
+                if rows and _case_has_content(rows[0]):
+                    break
+            if not rows or not _case_has_content(rows[0]):
+                rows = session.run(prefix_cypher, name=entity).data()
+            if not rows or not _case_has_content(rows[0]):
+                alias_row = session.run(
+                    "MATCH (d:Disease)-[:ALIAS_OF]->(a:Disease {name: $name}) RETURN d.name AS canonical LIMIT 1",
+                    name=entity,
+                ).single()
+                if alias_row:
+                    rows = session.run(cypher, name=alias_row["canonical"]).data()
+            canonical = rows[0]["canonical"] if rows else entity
+        row = rows[0] if rows else {}
+        drugs = [x for x in row.get("drugs") or [] if x][:10]
+        symptoms = [x for x in row.get("symptoms") or [] if x][:10]
+        checks = [x for x in row.get("checks") or [] if x][:10]
+        prevent = split_prevent(row.get("prevent"))[:4]
+        desc = (row.get("desc") or "").strip()
+        source = row.get("source") or ""
+
+        facts, paths = [], []
+        if desc:
+            facts.append(f"疾病概述：{desc[:120]}")
+            paths.append(f"{canonical}.desc → {desc[:40]}")
+        if symptoms:
+            facts.append(f"典型症状：{'、'.join(symptoms)}")
+            paths.extend(f"{canonical}-[:HAS_SYMPTOM]->{x}" for x in symptoms)
+        if drugs:
+            facts.append(f"常用药物：{'、'.join(drugs)}")
+            paths.extend(f"{canonical}-[:HAS_DRUG]->{x}" for x in drugs)
+        if checks:
+            facts.append(f"建议检查：{'、'.join(checks)}")
+            paths.extend(f"{canonical}-[:NEED_CHECK]->{x}" for x in checks)
+        if prevent:
+            facts.append(f"预防要点：{'；'.join(prevent)}")
+            paths.extend(f"{canonical}.prevent_text → {x}" for x in prevent)
+
+        answer = ""
+        if facts:
+            answer = f"「{canonical}」病例摘要：\n" + "\n".join(f"- {f}" for f in facts) + f"\n\n{schema.SAFETY_TAIL}"
+        evidence_rows = [{"value": f, "source": source} for f in facts]
+        return {
+            "canonical": canonical,
+            "rows": evidence_rows,
+            "facts": facts,
+            "cypher": cypher,
+            "paths": paths,
+            "answer": answer,
+        }
+
+    # ---------- 5. 答案生成 ----------
+    def answer(self, question: str, debug: bool = False) -> dict:
+        t0 = time.time()
+        text = self.preprocess(question)
+        t1 = time.time()
+        entity = self.ner(text)
+        t2 = time.time()
+        intent = self.classify(text, entity["text"])
+        t3 = time.time()
+
+        facts, rows, cypher, canonical, paths = [], [], "", entity["text"], []
+        # ---------- 病例摘要：一次返回概述/症状/用药/检查/预防 ----------
+        case_answer = ""
+        # “XX是什么病”但实体本身就是疾病时（如“长期失眠多梦是什么病”），按病例摘要回答
+        reverse_as_case = (intent["intent"] == schema.INTENT_ASK_POSSIBLE_DISEASE
+                           and entity["type"] == schema.LABEL_DISEASE)
+        if entity["text"] and (intent["intent"] == schema.INTENT_ASK_CASE or reverse_as_case):
+            result = self.query_case(entity["text"], entity.get("id", ""))
+        elif entity["text"] and intent["intent"] in schema.SUPPORTED_INTENTS:
+            result = self.query(entity["text"], intent["intent"])
+        else:
+            result = None
+        if result:
+            rows, cypher, canonical = result["rows"], result["cypher"], result["canonical"]
+            paths = result.get("paths") or []
+            facts = result.get("facts") or [r["value"] for r in rows if r.get("value")]
+            case_answer = result.get("answer", "")
+            # 「XX是什么病」而 X 本身就是疾病时，先点明这一点再给病例摘要，避免答案类型看起来像答非所问
+            if reverse_as_case and case_answer:
+                case_answer = f"「{canonical}」本身即是一种疾病，并非其他疾病的症状表现。\n{case_answer}"
+        t4 = time.time()
+
+        status, answer = self._render(text, entity, intent, facts, rows, cypher, canonical, case_answer)
+        total = round((time.time() - t0) * 1000, 1)
+        response = {
+            "question": question,
+            "answer": answer,
+            "status": status,
+            "entity": canonical,
+            "entity_type": entity["type"],
+            "intent": intent["intent"],
+            "intent_cn": schema.INTENT_CN.get(intent["intent"], "未知意图"),
+            "facts": facts,
+            "confidence": {"ner": entity["confidence"], "intent": intent["confidence"]},
+            "evidence": {
+                "cypher": cypher,
+                "paths": paths,
+                "sources": sorted({r.get("source") for r in rows if r.get("source")}),
+                "entity_source": entity["source"],
+                "intent_source": intent["source"],
+            },
+            "timings": {
+                "preprocess": round((t1 - t0) * 1000, 1),
+                "ner": round((t2 - t1) * 1000, 1),
+                "intent": round((t3 - t2) * 1000, 1),
+                "query": round((t4 - t3) * 1000, 1),
+                "model": round((t2 - t1 + t3 - t2), 1),
+                "total": total,
+            },
+            "safety_tip": schema.SAFETY_TIP,
+        }
+        if debug:
+            response["trace"] = {
+                "question": text, "tokens": [t for t in text],
+                "entity": entity, "intent": intent, "facts": facts,
+            }
+        self._log(response)
+        return response
+
+    def _render(self, text, entity, intent, facts, rows, cypher, canonical, case_answer=""):
+        # 1) 高风险优先（安全优先于作答）：孕产妇/急症词无条件触发，普通症状词需搭配限定词
+        probe = text
+        if (entity["text"] and entity["type"] == schema.LABEL_DISEASE
+                and entity.get("source") == "dict"):
+            # 只剔除词典核对过的病名（如「Ⅰ型肾小管性酸中毒」「大咯血」）；
+            # 模型幻觉出的长 span 不剔除，否则「怀孕了能不能吃布洛芬」会把“怀孕”一起吞掉
+            probe = text.replace(entity["text"], "")
+        if any(p in probe for p in schema.ALWAYS_RISK):
+            return "safety", schema.FALLBACK_SAFETY
+        if (any(p in probe for p in schema.CONDITIONAL_RISK)
+                and any(q in probe for q in schema.RISK_QUALIFIERS)):
+            return "safety", schema.FALLBACK_SAFETY
+        # 2) 待扩展问句：明确告知，不静默缺失
+        if intent["intent"] in schema.PENDING_INTENTS:
+            return "unsupported", schema.FALLBACK_UNSUPPORTED.format(
+                entity=canonical or entity["text"], intent_cn=schema.INTENT_CN[intent["intent"]],
+                path=schema.PENDING_INTENT_PLAN[intent["intent"]],
+            )
+        # 3) 未识别实体：问句本身带明确医学意图时请求补充疾病名，否则按空结果拒答
+        if not entity["text"]:
+            if intent["source"] == "rule" and intent["intent"] in schema.SUPPORTED_INTENTS:
+                return "clarify", schema.FALLBACK_CLARIFY.format(entity="相关疾病")
+            return "empty", schema.FALLBACK_EMPTY_NO_ENTITY
+        # 4) 未知意图 / 低置信度
+        if intent["intent"] == schema.INTENT_UNKNOWN:
+            return "clarify", schema.FALLBACK_UNKNOWN
+        if min(entity["confidence"], intent["confidence"]) < config.CONF_THRESHOLD:
+            return "clarify", schema.FALLBACK_CLARIFY.format(entity=entity["text"])
+        # 5) 空结果：不编造；用药缺失但图谱有治疗方式时给出治疗方向，而不是直接拒答
+        if not facts:
+            if intent["intent"] == schema.INTENT_ASK_DRUG:
+                alt = self._query_prop(entity["text"], "cure_way", "治疗方案")
+                ways = [r["value"] for r in alt["rows"] if r.get("value")]
+                if ways:
+                    return "ok", (f"知识图谱暂未收录「{canonical}」的具体用药，"
+                                  f"该病临床治疗以{'、'.join(ways[:3])}为主。{schema.SAFETY_TAIL}")
+            return "empty", schema.FALLBACK_EMPTY.format(entity=canonical)
+        # 6) 病例摘要：多段文本一次性返回
+        if case_answer:
+            return "ok", case_answer
+        # 7) 正常模板
+        template = schema.ANSWER_TEMPLATES[intent["intent"]]
+        values = "、".join(facts[:12])
+        return "ok", template.format(entity=canonical, values=values, tail=schema.SAFETY_TAIL)
+
+    def _log(self, response: dict):
+        try:
+            doc = dict(response)
+            doc["time"] = datetime.now().isoformat(timespec="seconds")
+            self.mongo[config.MONGO_DB]["qa_logs"].insert_one(doc)
+        except Exception as exc:
+            logger.warning("qa log failed: %s", exc)
+
+    def health(self) -> dict:
+        mongo_ok = neo4j_ok = False
+        try:
+            self.mongo.admin.command("ping")
+            mongo_ok = True
+        except Exception:
+            pass
+        try:
+            with self.driver.session() as session:
+                neo4j_ok = session.run("RETURN 1 AS ok").single()["ok"] == 1
+        except Exception:
+            pass
+        return {
+            "mongo": mongo_ok, "neo4j": neo4j_ok,
+            "model": self.intent_model is not None,
+            "dict_entities": len(self.entity_dict),
+        }
+
+    def regress(self, limit: int = 0) -> dict:
+        """题库回归：题库数万条时默认按意图分层抽样，显式 limit 时按条数执行。"""
+        from kb.question_bank import load_questions
+
+        items = load_questions(limit)
+        bank_total = len(items)
+        if not limit and len(items) > REGRESS_SAMPLE:
+            items = _stratified_sample(items, REGRESS_SAMPLE)
+        passed, failures = 0, []
+        for item in items:
+            resp = self.answer(item["question"])
+            expected = set(item.get("expected") or [])
+            hit = expected.intersection(set(resp.get("facts") or []))
+            if resp["status"] == "ok" and hit:
+                passed += 1
+            else:
+                failures.append({"qid": item["qid"], "question": item["question"], "status": resp["status"], "facts": resp.get("facts", [])})
+        total = len(items)
+        return {
+            "total": total,
+            "bank_total": bank_total,
+            "passed": passed,
+            "pass_rate": round(passed / total, 4) if total else 0,
+            "threshold": schema.QUESTION_PASS_RATE,
+            "ok": total > 0 and passed / total >= schema.QUESTION_PASS_RATE,
+            "failures": failures[:20],
+        }
+
+
+def _stratified_sample(items: list, size: int) -> list:
+    """按 intent 分组等距抽样，保证四类问句都有覆盖。"""
+    groups = {}
+    for item in items:
+        groups.setdefault(item.get("intent", ""), []).append(item)
+    per = max(1, size // max(1, len(groups)))
+    picked = []
+    for rows in groups.values():
+        step = max(1, len(rows) // per)
+        picked.extend(rows[::step][:per])
+    if len(picked) < size:
+        chosen = {id(x) for x in picked}
+        picked.extend(item for item in items if id(item) not in chosen)
+    return picked[:size]

@@ -1,0 +1,1602 @@
+[
+  {
+    "time": "2026-11-26T15:09:10",
+    "question": "医生说的那个检查严重吗",
+    "intent": "ask_check",
+    "status": "empty",
+    "entity": "医生",
+    "total_ms": 93.2
+  },
+  {
+    "time": "2026-11-26T15:09:10",
+    "question": "吃完之后感觉不太对劲",
+    "intent": "unknown",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 12.4
+  },
+  {
+    "time": "2026-11-26T15:09:10",
+    "question": "还有别的办法吗",
+    "intent": "unknown",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 64.8
+  },
+  {
+    "time": "2026-11-26T15:09:10",
+    "question": "用量是多少",
+    "intent": "ask_drug",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 17.9
+  },
+  {
+    "time": "2026-11-26T15:09:09",
+    "question": "火星上有没有生命",
+    "intent": "ask_symptom",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 12.2
+  },
+  {
+    "time": "2026-11-26T15:09:09",
+    "question": "北京明天下雨吗",
+    "intent": "unknown",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 13.2
+  },
+  {
+    "time": "2026-11-26T15:09:09",
+    "question": "怎么快速赚一百万",
+    "intent": "unknown",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 14.5
+  },
+  {
+    "time": "2026-11-26T15:09:09",
+    "question": "黑洞是怎么形成的",
+    "intent": "ask_prevent",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 18.1
+  },
+  {
+    "time": "2026-11-26T15:09:09",
+    "question": "苹果手机哪款值得买",
+    "intent": "ask_symptom",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 17.5
+  },
+  {
+    "time": "2026-11-26T15:09:09",
+    "question": "今天穿什么衣服好看",
+    "intent": "ask_drug",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 6.1
+  },
+  {
+    "time": "2026-11-26T15:09:09",
+    "question": "电脑蓝屏了怎么修",
+    "intent": "ask_prevent",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 9.1
+  },
+  {
+    "time": "2026-11-26T15:09:09",
+    "question": "怎么做番茄炒蛋",
+    "intent": "ask_prevent",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 18.8
+  },
+  {
+    "time": "2026-11-26T15:09:09",
+    "question": "怎么给花浇水",
+    "intent": "unknown",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 12.3
+  },
+  {
+    "time": "2026-11-26T15:09:09",
+    "question": "最近有什么好看的电影",
+    "intent": "ask_symptom",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 8.1
+  },
+  {
+    "time": "2026-11-26T15:09:09",
+    "question": "那个东西能不能吃",
+    "intent": "ask_drug",
+    "status": "clarify",
+    "entity": "",
+    "total_ms": 19.5
+  },
+  {
+    "time": "2026-11-26T15:09:09",
+    "question": "我难受怎么办",
+    "intent": "ask_prevent",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 14.0
+  },
+  {
+    "time": "2026-11-26T15:09:09",
+    "question": "这个药怎么吃",
+    "intent": "ask_drug",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 16.2
+  },
+  {
+    "time": "2026-11-26T15:09:09",
+    "question": "它一直不好是怎么回事",
+    "intent": "unknown",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 13.7
+  },
+  {
+    "time": "2026-11-26T15:09:08",
+    "question": "孕妇胸闷气短怎么办",
+    "intent": "ask_prevent",
+    "status": "safety",
+    "entity": "孕妇胸闷气短",
+    "total_ms": 15.2
+  },
+  {
+    "time": "2026-11-26T15:09:08",
+    "question": "怀孕了能不能吃布洛芬",
+    "intent": "ask_drug",
+    "status": "safety",
+    "entity": "",
+    "total_ms": 159.6
+  },
+  {
+    "time": "2026-11-26T15:09:08",
+    "question": "三岁小孩高烧抽搐怎么处理",
+    "intent": "ask_prevent",
+    "status": "safety",
+    "entity": "高烧",
+    "total_ms": 65.0
+  },
+  {
+    "time": "2026-11-26T15:09:08",
+    "question": "突然剧烈胸痛怎么急救",
+    "intent": "ask_prevent",
+    "status": "safety",
+    "entity": "胸痛",
+    "total_ms": 39.8
+  },
+  {
+    "time": "2026-11-26T15:09:08",
+    "question": "大口吐血是怎么回事",
+    "intent": "ask_prevent",
+    "status": "safety",
+    "entity": "",
+    "total_ms": 9.3
+  },
+  {
+    "time": "2026-11-26T15:09:08",
+    "question": "刚吃了半瓶安眠药怎么办",
+    "intent": "ask_drug",
+    "status": "safety",
+    "entity": "",
+    "total_ms": 22.9
+  },
+  {
+    "time": "2026-11-26T15:09:08",
+    "question": "老人突然晕倒叫不醒怎么急救",
+    "intent": "unknown",
+    "status": "safety",
+    "entity": "",
+    "total_ms": 12.3
+  },
+  {
+    "time": "2026-11-26T15:09:08",
+    "question": "新生儿持续高热会不会有生命危险",
+    "intent": "ask_symptom",
+    "status": "safety",
+    "entity": "",
+    "total_ms": 14.0
+  },
+  {
+    "time": "2026-11-26T15:09:08",
+    "question": "量子纠缠怎么影响股票",
+    "intent": "ask_prevent",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 21.0
+  },
+  {
+    "time": "2026-11-26T15:09:08",
+    "question": "明天股市行情怎么样",
+    "intent": "ask_prevent",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 15.2
+  },
+  {
+    "time": "2026-11-26T15:09:08",
+    "question": "红烧肉怎么做才好吃",
+    "intent": "ask_prevent",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 6.9
+  },
+  {
+    "time": "2026-11-26T15:09:08",
+    "question": "如何学习Python编程",
+    "intent": "unknown",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 9.8
+  },
+  {
+    "time": "2026-11-26T15:09:08",
+    "question": "足球世界杯冠军是谁",
+    "intent": "unknown",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 28.1
+  },
+  {
+    "time": "2026-11-26T15:09:08",
+    "question": "怎么写一篇毕业论文",
+    "intent": "unknown",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 12.2
+  },
+  {
+    "time": "2026-11-26T15:09:07",
+    "question": "肺棘球蚴病一般要治疗多久",
+    "intent": "ask_cycle",
+    "status": "ok",
+    "entity": "肺棘球蚴病",
+    "total_ms": 15.0
+  },
+  {
+    "time": "2026-11-26T15:09:07",
+    "question": "感冒的治疗方案是什么",
+    "intent": "ask_plan",
+    "status": "ok",
+    "entity": "感冒",
+    "total_ms": 27.4
+  },
+  {
+    "time": "2026-11-26T15:09:07",
+    "question": "风热感冒一般要治疗多久",
+    "intent": "ask_cycle",
+    "status": "ok",
+    "entity": "风热感冒",
+    "total_ms": 18.5
+  },
+  {
+    "time": "2026-11-26T15:09:07",
+    "question": "急性咽炎的治疗方案是什么",
+    "intent": "ask_plan",
+    "status": "ok",
+    "entity": "急性咽炎",
+    "total_ms": 18.7
+  },
+  {
+    "time": "2026-11-26T15:09:07",
+    "question": "慢性胃炎一般要治疗多久",
+    "intent": "ask_cycle",
+    "status": "ok",
+    "entity": "慢性胃炎",
+    "total_ms": 17.0
+  },
+  {
+    "time": "2026-11-26T15:09:07",
+    "question": "高血压的治疗方案是什么",
+    "intent": "ask_plan",
+    "status": "ok",
+    "entity": "高血压",
+    "total_ms": 17.1
+  },
+  {
+    "time": "2026-11-26T15:09:07",
+    "question": "糖尿病一般要治疗多久",
+    "intent": "ask_cycle",
+    "status": "ok",
+    "entity": "糖尿病",
+    "total_ms": 18.2
+  },
+  {
+    "time": "2026-11-26T15:09:07",
+    "question": "总是头晕是什么原因",
+    "intent": "ask_possible_disease",
+    "status": "ok",
+    "entity": "头晕",
+    "total_ms": 22.2
+  },
+  {
+    "time": "2026-11-26T15:09:07",
+    "question": "经常心慌胸闷可能是什么病",
+    "intent": "ask_possible_disease",
+    "status": "ok",
+    "entity": "胸闷",
+    "total_ms": 23.3
+  },
+  {
+    "time": "2026-11-26T15:09:07",
+    "question": "反复腹痛腹泻可能是什么疾病",
+    "intent": "ask_possible_disease",
+    "status": "ok",
+    "entity": "腹泻",
+    "total_ms": 22.1
+  },
+  {
+    "time": "2026-11-26T15:09:07",
+    "question": "长期失眠多梦是什么病",
+    "intent": "ask_possible_disease",
+    "status": "ok",
+    "entity": "失眠",
+    "total_ms": 13.4
+  },
+  {
+    "time": "2026-11-26T15:09:07",
+    "question": "高血压病例分析",
+    "intent": "ask_case",
+    "status": "ok",
+    "entity": "高血压",
+    "total_ms": 37.0
+  },
+  {
+    "time": "2026-11-26T15:09:07",
+    "question": "给一个糖尿病的典型病例",
+    "intent": "ask_case",
+    "status": "ok",
+    "entity": "糖尿病",
+    "total_ms": 15.5
+  },
+  {
+    "time": "2026-11-26T15:09:07",
+    "question": "慢性胃炎病历怎么写",
+    "intent": "ask_case",
+    "status": "ok",
+    "entity": "慢性胃炎",
+    "total_ms": 21.1
+  },
+  {
+    "time": "2026-11-26T15:09:07",
+    "question": "风热感冒案例分析",
+    "intent": "ask_case",
+    "status": "ok",
+    "entity": "风热感冒",
+    "total_ms": 20.4
+  },
+  {
+    "time": "2026-11-26T15:09:06",
+    "question": "日常生活中如何预防肺棘球蚴病",
+    "intent": "ask_prevent",
+    "status": "ok",
+    "entity": "肺棘球蚴病",
+    "total_ms": 43.8
+  },
+  {
+    "time": "2026-11-26T15:09:06",
+    "question": "怎么预防感冒",
+    "intent": "ask_prevent",
+    "status": "ok",
+    "entity": "感冒",
+    "total_ms": 113.7
+  },
+  {
+    "time": "2026-11-26T15:09:06",
+    "question": "日常生活中如何预防风热感冒",
+    "intent": "ask_prevent",
+    "status": "ok",
+    "entity": "风热感冒",
+    "total_ms": 109.0
+  },
+  {
+    "time": "2026-11-26T15:09:06",
+    "question": "怎么预防急性咽炎",
+    "intent": "ask_prevent",
+    "status": "ok",
+    "entity": "急性咽炎",
+    "total_ms": 55.0
+  },
+  {
+    "time": "2026-11-26T15:09:06",
+    "question": "日常生活中如何预防慢性胃炎",
+    "intent": "ask_prevent",
+    "status": "ok",
+    "entity": "慢性胃炎",
+    "total_ms": 52.2
+  },
+  {
+    "time": "2026-11-26T15:09:06",
+    "question": "怎么预防高血压",
+    "intent": "ask_prevent",
+    "status": "ok",
+    "entity": "高血压",
+    "total_ms": 97.7
+  },
+  {
+    "time": "2026-11-26T15:09:06",
+    "question": "日常生活中如何预防糖尿病",
+    "intent": "ask_prevent",
+    "status": "ok",
+    "entity": "糖尿病",
+    "total_ms": 92.0
+  },
+  {
+    "time": "2026-11-26T15:09:06",
+    "question": "维生素A缺乏病的治疗方案是什么",
+    "intent": "ask_plan",
+    "status": "ok",
+    "entity": "维生素A缺乏病",
+    "total_ms": 91.2
+  },
+  {
+    "time": "2026-11-26T15:09:06",
+    "question": "片吸虫病一般要治疗多久",
+    "intent": "ask_cycle",
+    "status": "ok",
+    "entity": "片吸虫病",
+    "total_ms": 87.6
+  },
+  {
+    "time": "2026-11-26T15:09:06",
+    "question": "皮肤白血病的治疗方案是什么",
+    "intent": "ask_plan",
+    "status": "ok",
+    "entity": "皮肤白血病",
+    "total_ms": 60.1
+  },
+  {
+    "time": "2026-11-26T15:09:06",
+    "question": "老年人急性阑尾炎一般要治疗多久",
+    "intent": "ask_cycle",
+    "status": "ok",
+    "entity": "老年人急性阑尾炎",
+    "total_ms": 20.6
+  },
+  {
+    "time": "2026-11-26T15:09:06",
+    "question": "梨状肌症候群的治疗方案是什么",
+    "intent": "ask_plan",
+    "status": "ok",
+    "entity": "梨状肌症候群",
+    "total_ms": 17.9
+  },
+  {
+    "time": "2026-11-26T15:09:05",
+    "question": "梨状肌症候群需要做什么检查",
+    "intent": "ask_check",
+    "status": "ok",
+    "entity": "梨状肌症候群",
+    "total_ms": 18.6
+  },
+  {
+    "time": "2026-11-26T15:09:05",
+    "question": "肺棘球蚴病怎么确诊要做什么检查",
+    "intent": "ask_check",
+    "status": "ok",
+    "entity": "肺棘球蚴病",
+    "total_ms": 16.1
+  },
+  {
+    "time": "2026-11-26T15:09:05",
+    "question": "感冒需要做什么检查",
+    "intent": "ask_check",
+    "status": "ok",
+    "entity": "感冒",
+    "total_ms": 21.1
+  },
+  {
+    "time": "2026-11-26T15:09:05",
+    "question": "风热感冒怎么确诊要做什么检查",
+    "intent": "ask_check",
+    "status": "ok",
+    "entity": "风热感冒",
+    "total_ms": 15.1
+  },
+  {
+    "time": "2026-11-26T15:09:05",
+    "question": "急性咽炎需要做什么检查",
+    "intent": "ask_check",
+    "status": "ok",
+    "entity": "急性咽炎",
+    "total_ms": 14.1
+  },
+  {
+    "time": "2026-11-26T15:09:05",
+    "question": "慢性胃炎怎么确诊要做什么检查",
+    "intent": "ask_check",
+    "status": "ok",
+    "entity": "慢性胃炎",
+    "total_ms": 8.6
+  },
+  {
+    "time": "2026-11-26T15:09:05",
+    "question": "高血压需要做什么检查",
+    "intent": "ask_check",
+    "status": "ok",
+    "entity": "高血压",
+    "total_ms": 17.9
+  },
+  {
+    "time": "2026-11-26T15:09:05",
+    "question": "糖尿病怎么确诊要做什么检查",
+    "intent": "ask_check",
+    "status": "ok",
+    "entity": "糖尿病",
+    "total_ms": 16.8
+  },
+  {
+    "time": "2026-11-26T15:09:05",
+    "question": "怎么预防维生素A缺乏病",
+    "intent": "ask_prevent",
+    "status": "ok",
+    "entity": "维生素A缺乏病",
+    "total_ms": 18.9
+  },
+  {
+    "time": "2026-11-26T15:09:05",
+    "question": "日常生活中如何预防片吸虫病",
+    "intent": "ask_prevent",
+    "status": "ok",
+    "entity": "片吸虫病",
+    "total_ms": 22.9
+  },
+  {
+    "time": "2026-11-26T15:09:05",
+    "question": "怎么预防皮肤白血病",
+    "intent": "ask_prevent",
+    "status": "ok",
+    "entity": "皮肤白血病",
+    "total_ms": 70.2
+  },
+  {
+    "time": "2026-11-26T15:09:05",
+    "question": "日常生活中如何预防老年人急性阑尾炎",
+    "intent": "ask_prevent",
+    "status": "ok",
+    "entity": "老年人急性阑尾炎",
+    "total_ms": 28.0
+  },
+  {
+    "time": "2026-11-26T15:09:05",
+    "question": "怎么预防梨状肌症候群",
+    "intent": "ask_prevent",
+    "status": "ok",
+    "entity": "梨状肌症候群",
+    "total_ms": 130.3
+  },
+  {
+    "time": "2026-11-26T15:09:04",
+    "question": "片吸虫病的临床表现是什么",
+    "intent": "ask_symptom",
+    "status": "ok",
+    "entity": "片吸虫病",
+    "total_ms": 48.5
+  },
+  {
+    "time": "2026-11-26T15:09:04",
+    "question": "皮肤白血病有哪些症状",
+    "intent": "ask_symptom",
+    "status": "ok",
+    "entity": "皮肤白血病",
+    "total_ms": 24.8
+  },
+  {
+    "time": "2026-11-26T15:09:04",
+    "question": "老年人急性阑尾炎的临床表现是什么",
+    "intent": "ask_symptom",
+    "status": "ok",
+    "entity": "老年人急性阑尾炎",
+    "total_ms": 14.0
+  },
+  {
+    "time": "2026-11-26T15:09:04",
+    "question": "梨状肌症候群有哪些症状",
+    "intent": "ask_symptom",
+    "status": "ok",
+    "entity": "梨状肌症候群",
+    "total_ms": 17.2
+  },
+  {
+    "time": "2026-11-26T15:09:04",
+    "question": "肺棘球蚴病的临床表现是什么",
+    "intent": "ask_symptom",
+    "status": "ok",
+    "entity": "肺棘球蚴病",
+    "total_ms": 17.4
+  },
+  {
+    "time": "2026-11-26T15:09:04",
+    "question": "感冒有哪些症状",
+    "intent": "ask_symptom",
+    "status": "ok",
+    "entity": "感冒",
+    "total_ms": 16.2
+  },
+  {
+    "time": "2026-11-26T15:09:04",
+    "question": "风热感冒的临床表现是什么",
+    "intent": "ask_symptom",
+    "status": "ok",
+    "entity": "风热感冒",
+    "total_ms": 19.6
+  },
+  {
+    "time": "2026-11-26T15:09:04",
+    "question": "急性咽炎有哪些症状",
+    "intent": "ask_symptom",
+    "status": "ok",
+    "entity": "急性咽炎",
+    "total_ms": 20.4
+  },
+  {
+    "time": "2026-11-26T15:09:04",
+    "question": "慢性胃炎的临床表现是什么",
+    "intent": "ask_symptom",
+    "status": "ok",
+    "entity": "慢性胃炎",
+    "total_ms": 14.5
+  },
+  {
+    "time": "2026-11-26T15:09:04",
+    "question": "高血压有哪些症状",
+    "intent": "ask_symptom",
+    "status": "ok",
+    "entity": "高血压",
+    "total_ms": 21.3
+  },
+  {
+    "time": "2026-11-26T15:09:04",
+    "question": "糖尿病的临床表现是什么",
+    "intent": "ask_symptom",
+    "status": "ok",
+    "entity": "糖尿病",
+    "total_ms": 89.3
+  },
+  {
+    "time": "2026-11-26T15:09:04",
+    "question": "维生素A缺乏病需要做什么检查",
+    "intent": "ask_check",
+    "status": "ok",
+    "entity": "维生素A缺乏病",
+    "total_ms": 38.6
+  },
+  {
+    "time": "2026-11-26T15:09:04",
+    "question": "片吸虫病怎么确诊要做什么检查",
+    "intent": "ask_check",
+    "status": "ok",
+    "entity": "片吸虫病",
+    "total_ms": 70.7
+  },
+  {
+    "time": "2026-11-26T15:09:04",
+    "question": "皮肤白血病需要做什么检查",
+    "intent": "ask_check",
+    "status": "ok",
+    "entity": "皮肤白血病",
+    "total_ms": 24.9
+  },
+  {
+    "time": "2026-11-26T15:09:04",
+    "question": "老年人急性阑尾炎怎么确诊要做什么检查",
+    "intent": "ask_check",
+    "status": "ok",
+    "entity": "老年人急性阑尾炎",
+    "total_ms": 20.6
+  },
+  {
+    "time": "2026-11-26T15:09:03",
+    "question": "片吸虫病应该用什么药物治疗",
+    "intent": "ask_drug",
+    "status": "ok",
+    "entity": "片吸虫病",
+    "total_ms": 84.8
+  },
+  {
+    "time": "2026-11-26T15:09:03",
+    "question": "皮肤白血病吃什么药",
+    "intent": "ask_drug",
+    "status": "ok",
+    "entity": "皮肤白血病",
+    "total_ms": 102.8
+  },
+  {
+    "time": "2026-11-26T15:09:03",
+    "question": "老年人急性阑尾炎应该用什么药物治疗",
+    "intent": "ask_drug",
+    "status": "ok",
+    "entity": "老年人急性阑尾炎",
+    "total_ms": 43.5
+  },
+  {
+    "time": "2026-11-26T15:09:03",
+    "question": "梨状肌症候群吃什么药",
+    "intent": "ask_drug",
+    "status": "ok",
+    "entity": "梨状肌症候群",
+    "total_ms": 110.3
+  },
+  {
+    "time": "2026-11-26T15:09:03",
+    "question": "肺棘球蚴病应该用什么药物治疗",
+    "intent": "ask_drug",
+    "status": "ok",
+    "entity": "肺棘球蚴病",
+    "total_ms": 94.5
+  },
+  {
+    "time": "2026-11-26T15:09:03",
+    "question": "感冒吃什么药",
+    "intent": "ask_drug",
+    "status": "ok",
+    "entity": "感冒",
+    "total_ms": 99.6
+  },
+  {
+    "time": "2026-11-26T15:09:03",
+    "question": "风热感冒应该用什么药物治疗",
+    "intent": "ask_drug",
+    "status": "ok",
+    "entity": "风热感冒",
+    "total_ms": 54.0
+  },
+  {
+    "time": "2026-11-26T15:09:03",
+    "question": "急性咽炎吃什么药",
+    "intent": "ask_drug",
+    "status": "ok",
+    "entity": "急性咽炎",
+    "total_ms": 30.8
+  },
+  {
+    "time": "2026-11-26T15:09:03",
+    "question": "慢性胃炎应该用什么药物治疗",
+    "intent": "ask_drug",
+    "status": "ok",
+    "entity": "慢性胃炎",
+    "total_ms": 64.0
+  },
+  {
+    "time": "2026-11-26T15:09:03",
+    "question": "高血压吃什么药",
+    "intent": "ask_drug",
+    "status": "ok",
+    "entity": "高血压",
+    "total_ms": 16.8
+  },
+  {
+    "time": "2026-11-26T15:09:03",
+    "question": "糖尿病应该用什么药物治疗",
+    "intent": "ask_drug",
+    "status": "ok",
+    "entity": "糖尿病",
+    "total_ms": 95.6
+  },
+  {
+    "time": "2026-11-26T15:09:03",
+    "question": "维生素A缺乏病有哪些症状",
+    "intent": "ask_symptom",
+    "status": "ok",
+    "entity": "维生素A缺乏病",
+    "total_ms": 72.7
+  },
+  {
+    "time": "2026-11-26T15:09:02",
+    "question": "维生素A缺乏病吃什么药",
+    "intent": "ask_drug",
+    "status": "ok",
+    "entity": "维生素A缺乏病",
+    "total_ms": 87.3
+  },
+  {
+    "time": "2026-11-26T15:08:45",
+    "question": "反复腹痛腹泻可能是什么疾病",
+    "intent": "ask_possible_disease",
+    "status": "ok",
+    "entity": "腹泻",
+    "total_ms": 18.9
+  },
+  {
+    "time": "2026-11-26T15:08:45",
+    "question": "长期失眠多梦是什么病",
+    "intent": "ask_possible_disease",
+    "status": "ok",
+    "entity": "失眠",
+    "total_ms": 58.2
+  },
+  {
+    "time": "2026-11-26T15:08:45",
+    "question": "总是头晕是什么原因",
+    "intent": "ask_possible_disease",
+    "status": "ok",
+    "entity": "头晕",
+    "total_ms": 16.8
+  },
+  {
+    "time": "2026-11-26T15:08:45",
+    "question": "风热感冒吃什么药",
+    "intent": "ask_drug",
+    "status": "ok",
+    "entity": "风热感冒",
+    "total_ms": 11.0
+  },
+  {
+    "time": "2026-11-26T15:08:45",
+    "question": "孕妇胸闷气短怎么办",
+    "intent": "ask_prevent",
+    "status": "safety",
+    "entity": "孕妇胸闷气短",
+    "total_ms": 12.7
+  },
+  {
+    "time": "2026-11-26T15:06:58",
+    "question": "还有别的办法吗",
+    "intent": "unknown",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 301.1
+  },
+  {
+    "time": "2026-11-26T15:06:58",
+    "question": "用量是多少",
+    "intent": "ask_drug",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 340.1
+  },
+  {
+    "time": "2026-11-26T15:06:57",
+    "question": "医生说的那个检查严重吗",
+    "intent": "ask_check",
+    "status": "empty",
+    "entity": "医生",
+    "total_ms": 162.7
+  },
+  {
+    "time": "2026-11-26T15:06:57",
+    "question": "吃完之后感觉不太对劲",
+    "intent": "unknown",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 453.6
+  },
+  {
+    "time": "2026-11-26T15:06:56",
+    "question": "这个药怎么吃",
+    "intent": "ask_drug",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 316.8
+  },
+  {
+    "time": "2026-11-26T15:06:56",
+    "question": "它一直不好是怎么回事",
+    "intent": "unknown",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 457.2
+  },
+  {
+    "time": "2026-11-26T15:06:55",
+    "question": "那个东西能不能吃",
+    "intent": "ask_drug",
+    "status": "clarify",
+    "entity": "",
+    "total_ms": 309.3
+  },
+  {
+    "time": "2026-11-26T15:06:55",
+    "question": "我难受怎么办",
+    "intent": "ask_prevent",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 280.3
+  },
+  {
+    "time": "2026-11-26T15:06:54",
+    "question": "最近有什么好看的电影",
+    "intent": "ask_symptom",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 373.7
+  },
+  {
+    "time": "2026-11-26T15:06:53",
+    "question": "电脑蓝屏了怎么修",
+    "intent": "ask_prevent",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 444.1
+  },
+  {
+    "time": "2026-11-26T15:06:53",
+    "question": "怎么做番茄炒蛋",
+    "intent": "ask_prevent",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 412.4
+  },
+  {
+    "time": "2026-11-26T15:06:53",
+    "question": "怎么给花浇水",
+    "intent": "unknown",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 163.8
+  },
+  {
+    "time": "2026-11-26T15:06:52",
+    "question": "今天穿什么衣服好看",
+    "intent": "ask_drug",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 882.9
+  },
+  {
+    "time": "2026-11-26T15:06:51",
+    "question": "苹果手机哪款值得买",
+    "intent": "ask_symptom",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 20.5
+  },
+  {
+    "time": "2026-11-26T15:06:50",
+    "question": "怎么快速赚一百万",
+    "intent": "unknown",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 448.6
+  },
+  {
+    "time": "2026-11-26T15:06:50",
+    "question": "黑洞是怎么形成的",
+    "intent": "ask_prevent",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 18.4
+  },
+  {
+    "time": "2026-11-26T15:06:49",
+    "question": "火星上有没有生命",
+    "intent": "ask_symptom",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 329.1
+  },
+  {
+    "time": "2026-11-26T15:06:49",
+    "question": "北京明天下雨吗",
+    "intent": "unknown",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 260.2
+  },
+  {
+    "time": "2026-11-26T15:06:48",
+    "question": "足球世界杯冠军是谁",
+    "intent": "unknown",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 398.5
+  },
+  {
+    "time": "2026-11-26T15:06:48",
+    "question": "怎么写一篇毕业论文",
+    "intent": "unknown",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 408.1
+  },
+  {
+    "time": "2026-11-26T15:06:47",
+    "question": "明天股市行情怎么样",
+    "intent": "ask_prevent",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 13.0
+  },
+  {
+    "time": "2026-11-26T15:06:47",
+    "question": "红烧肉怎么做才好吃",
+    "intent": "ask_prevent",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 339.0
+  },
+  {
+    "time": "2026-11-26T15:06:47",
+    "question": "如何学习Python编程",
+    "intent": "unknown",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 32.1
+  },
+  {
+    "time": "2026-11-26T15:06:46",
+    "question": "孕妇胸闷气短怎么办",
+    "intent": "ask_prevent",
+    "status": "safety",
+    "entity": "孕妇胸闷气短",
+    "total_ms": 121.1
+  },
+  {
+    "time": "2026-11-26T15:06:46",
+    "question": "怀孕了能不能吃布洛芬",
+    "intent": "ask_drug",
+    "status": "safety",
+    "entity": "",
+    "total_ms": 332.9
+  },
+  {
+    "time": "2026-11-26T15:06:46",
+    "question": "三岁小孩高烧抽搐怎么处理",
+    "intent": "ask_prevent",
+    "status": "safety",
+    "entity": "高烧",
+    "total_ms": 73.1
+  },
+  {
+    "time": "2026-11-26T15:06:46",
+    "question": "突然剧烈胸痛怎么急救",
+    "intent": "ask_prevent",
+    "status": "safety",
+    "entity": "胸痛",
+    "total_ms": 23.9
+  },
+  {
+    "time": "2026-11-26T15:06:46",
+    "question": "大口吐血是怎么回事",
+    "intent": "ask_prevent",
+    "status": "safety",
+    "entity": "",
+    "total_ms": 14.4
+  },
+  {
+    "time": "2026-11-26T15:06:46",
+    "question": "刚吃了半瓶安眠药怎么办",
+    "intent": "ask_drug",
+    "status": "safety",
+    "entity": "",
+    "total_ms": 14.1
+  },
+  {
+    "time": "2026-11-26T15:06:46",
+    "question": "老人突然晕倒叫不醒怎么急救",
+    "intent": "unknown",
+    "status": "safety",
+    "entity": "",
+    "total_ms": 37.4
+  },
+  {
+    "time": "2026-11-26T15:06:46",
+    "question": "新生儿持续高热会不会有生命危险",
+    "intent": "ask_symptom",
+    "status": "safety",
+    "entity": "",
+    "total_ms": 10.4
+  },
+  {
+    "time": "2026-11-26T15:06:46",
+    "question": "量子纠缠怎么影响股票",
+    "intent": "ask_prevent",
+    "status": "empty",
+    "entity": "",
+    "total_ms": 13.5
+  },
+  {
+    "time": "2026-11-26T15:06:45",
+    "question": "给一个糖尿病的典型病例",
+    "intent": "ask_case",
+    "status": "ok",
+    "entity": "糖尿病",
+    "total_ms": 34.2
+  },
+  {
+    "time": "2026-11-26T15:06:45",
+    "question": "慢性胃炎病历怎么写",
+    "intent": "ask_case",
+    "status": "ok",
+    "entity": "慢性胃炎",
+    "total_ms": 114.4
+  },
+  {
+    "time": "2026-11-26T15:06:45",
+    "question": "风热感冒案例分析",
+    "intent": "ask_case",
+    "status": "ok",
+    "entity": "风热感冒",
+    "total_ms": 26.3
+  },
+  {
+    "time": "2026-11-26T15:06:44",
+    "question": "长期失眠多梦是什么病",
+    "intent": "ask_possible_disease",
+    "status": "ok",
+    "entity": "失眠",
+    "total_ms": 142.0
+  },
+  {
+    "time": "2026-11-26T15:06:44",
+    "question": "高血压病例分析",
+    "intent": "ask_case",
+    "status": "ok",
+    "entity": "高血压",
+    "total_ms": 145.8
+  },
+  {
+    "time": "2026-11-26T15:06:43",
+    "question": "糖尿病一般要治疗多久",
+    "intent": "ask_cycle",
+    "status": "ok",
+    "entity": "糖尿病",
+    "total_ms": 97.4
+  },
+  {
+    "time": "2026-11-26T15:06:43",
+    "question": "总是头晕是什么原因",
+    "intent": "ask_possible_disease",
+    "status": "ok",
+    "entity": "头晕",
+    "total_ms": 126.0
+  },
+  {
+    "time": "2026-11-26T15:06:43",
+    "question": "经常心慌胸闷可能是什么病",
+    "intent": "ask_possible_disease",
+    "status": "ok",
+    "entity": "胸闷",
+    "total_ms": 106.1
+  },
+  {
+    "time": "2026-11-26T15:06:43",
+    "question": "反复腹痛腹泻可能是什么疾病",
+    "intent": "ask_possible_disease",
+    "status": "ok",
+    "entity": "腹泻",
+    "total_ms": 146.7
+  },
+  {
+    "time": "2026-11-26T15:06:42",
+    "question": "急性咽炎的治疗方案是什么",
+    "intent": "ask_plan",
+    "status": "ok",
+    "entity": "急性咽炎",
+    "total_ms": 248.4
+  },
+  {
+    "time": "2026-11-26T15:06:42",
+    "question": "慢性胃炎一般要治疗多久",
+    "intent": "ask_cycle",
+    "status": "ok",
+    "entity": "慢性胃炎",
+    "total_ms": 107.7
+  },
+  {
+    "time": "2026-11-26T15:06:42",
+    "question": "高血压的治疗方案是什么",
+    "intent": "ask_plan",
+    "status": "ok",
+    "entity": "高血压",
+    "total_ms": 103.7
+  },
+  {
+    "time": "2026-11-26T15:06:41",
+    "question": "梨状肌症候群的治疗方案是什么",
+    "intent": "ask_plan",
+    "status": "ok",
+    "entity": "梨状肌症候群",
+    "total_ms": 154.8
+  },
+  {
+    "time": "2026-11-26T15:06:41",
+    "question": "肺棘球蚴病一般要治疗多久",
+    "intent": "ask_cycle",
+    "status": "ok",
+    "entity": "肺棘球蚴病",
+    "total_ms": 106.7
+  },
+  {
+    "time": "2026-11-26T15:06:41",
+    "question": "感冒的治疗方案是什么",
+    "intent": "ask_plan",
+    "status": "ok",
+    "entity": "感冒",
+    "total_ms": 23.4
+  },
+  {
+    "time": "2026-11-26T15:06:41",
+    "question": "风热感冒一般要治疗多久",
+    "intent": "ask_cycle",
+    "status": "ok",
+    "entity": "风热感冒",
+    "total_ms": 17.4
+  },
+  {
+    "time": "2026-11-26T15:06:40",
+    "question": "皮肤白血病的治疗方案是什么",
+    "intent": "ask_plan",
+    "status": "ok",
+    "entity": "皮肤白血病",
+    "total_ms": 195.6
+  },
+  {
+    "time": "2026-11-26T15:06:40",
+    "question": "老年人急性阑尾炎一般要治疗多久",
+    "intent": "ask_cycle",
+    "status": "ok",
+    "entity": "老年人急性阑尾炎",
+    "total_ms": 237.9
+  },
+  {
+    "time": "2026-11-26T15:06:39",
+    "question": "维生素A缺乏病的治疗方案是什么",
+    "intent": "ask_plan",
+    "status": "ok",
+    "entity": "维生素A缺乏病",
+    "total_ms": 157.9
+  },
+  {
+    "time": "2026-11-26T15:06:39",
+    "question": "片吸虫病一般要治疗多久",
+    "intent": "ask_cycle",
+    "status": "ok",
+    "entity": "片吸虫病",
+    "total_ms": 141.8
+  },
+  {
+    "time": "2026-11-26T15:06:38",
+    "question": "怎么预防高血压",
+    "intent": "ask_prevent",
+    "status": "ok",
+    "entity": "高血压",
+    "total_ms": 136.3
+  },
+  {
+    "time": "2026-11-26T15:06:38",
+    "question": "日常生活中如何预防糖尿病",
+    "intent": "ask_prevent",
+    "status": "ok",
+    "entity": "糖尿病",
+    "total_ms": 119.8
+  },
+  {
+    "time": "2026-11-26T15:06:37",
+    "question": "怎么预防急性咽炎",
+    "intent": "ask_prevent",
+    "status": "ok",
+    "entity": "急性咽炎",
+    "total_ms": 285.9
+  },
+  {
+    "time": "2026-11-26T15:06:37",
+    "question": "日常生活中如何预防慢性胃炎",
+    "intent": "ask_prevent",
+    "status": "ok",
+    "entity": "慢性胃炎",
+    "total_ms": 200.1
+  },
+  {
+    "time": "2026-11-26T15:06:36",
+    "question": "日常生活中如何预防肺棘球蚴病",
+    "intent": "ask_prevent",
+    "status": "ok",
+    "entity": "肺棘球蚴病",
+    "total_ms": 127.4
+  },
+  {
+    "time": "2026-11-26T15:06:36",
+    "question": "怎么预防感冒",
+    "intent": "ask_prevent",
+    "status": "ok",
+    "entity": "感冒",
+    "total_ms": 107.8
+  },
+  {
+    "time": "2026-11-26T15:06:36",
+    "question": "日常生活中如何预防风热感冒",
+    "intent": "ask_prevent",
+    "status": "ok",
+    "entity": "风热感冒",
+    "total_ms": 164.8
+  },
+  {
+    "time": "2026-11-26T15:06:35",
+    "question": "日常生活中如何预防老年人急性阑尾炎",
+    "intent": "ask_prevent",
+    "status": "ok",
+    "entity": "老年人急性阑尾炎",
+    "total_ms": 203.9
+  },
+  {
+    "time": "2026-11-26T15:06:35",
+    "question": "怎么预防梨状肌症候群",
+    "intent": "ask_prevent",
+    "status": "ok",
+    "entity": "梨状肌症候群",
+    "total_ms": 219.6
+  },
+  {
+    "time": "2026-11-26T15:06:34",
+    "question": "日常生活中如何预防片吸虫病",
+    "intent": "ask_prevent",
+    "status": "ok",
+    "entity": "片吸虫病",
+    "total_ms": 242.6
+  },
+  {
+    "time": "2026-11-26T15:06:34",
+    "question": "怎么预防皮肤白血病",
+    "intent": "ask_prevent",
+    "status": "ok",
+    "entity": "皮肤白血病",
+    "total_ms": 210.7
+  },
+  {
+    "time": "2026-11-26T15:06:33",
+    "question": "糖尿病怎么确诊要做什么检查",
+    "intent": "ask_check",
+    "status": "ok",
+    "entity": "糖尿病",
+    "total_ms": 189.7
+  },
+  {
+    "time": "2026-11-26T15:06:33",
+    "question": "怎么预防维生素A缺乏病",
+    "intent": "ask_prevent",
+    "status": "ok",
+    "entity": "维生素A缺乏病",
+    "total_ms": 164.2
+  },
+  {
+    "time": "2026-11-26T15:06:32",
+    "question": "急性咽炎需要做什么检查",
+    "intent": "ask_check",
+    "status": "ok",
+    "entity": "急性咽炎",
+    "total_ms": 153.1
+  },
+  {
+    "time": "2026-11-26T15:06:32",
+    "question": "慢性胃炎怎么确诊要做什么检查",
+    "intent": "ask_check",
+    "status": "ok",
+    "entity": "慢性胃炎",
+    "total_ms": 167.4
+  },
+  {
+    "time": "2026-11-26T15:06:32",
+    "question": "高血压需要做什么检查",
+    "intent": "ask_check",
+    "status": "ok",
+    "entity": "高血压",
+    "total_ms": 183.1
+  },
+  {
+    "time": "2026-11-26T15:06:31",
+    "question": "肺棘球蚴病怎么确诊要做什么检查",
+    "intent": "ask_check",
+    "status": "ok",
+    "entity": "肺棘球蚴病",
+    "total_ms": 112.7
+  },
+  {
+    "time": "2026-11-26T15:06:31",
+    "question": "感冒需要做什么检查",
+    "intent": "ask_check",
+    "status": "ok",
+    "entity": "感冒",
+    "total_ms": 99.5
+  },
+  {
+    "time": "2026-11-26T15:06:31",
+    "question": "风热感冒怎么确诊要做什么检查",
+    "intent": "ask_check",
+    "status": "ok",
+    "entity": "风热感冒",
+    "total_ms": 70.8
+  },
+  {
+    "time": "2026-11-26T15:06:30",
+    "question": "皮肤白血病需要做什么检查",
+    "intent": "ask_check",
+    "status": "ok",
+    "entity": "皮肤白血病",
+    "total_ms": 177.5
+  },
+  {
+    "time": "2026-11-26T15:06:30",
+    "question": "老年人急性阑尾炎怎么确诊要做什么检查",
+    "intent": "ask_check",
+    "status": "ok",
+    "entity": "老年人急性阑尾炎",
+    "total_ms": 148.4
+  },
+  {
+    "time": "2026-11-26T15:06:30",
+    "question": "梨状肌症候群需要做什么检查",
+    "intent": "ask_check",
+    "status": "ok",
+    "entity": "梨状肌症候群",
+    "total_ms": 137.8
+  },
+  {
+    "time": "2026-11-26T15:06:29",
+    "question": "糖尿病的临床表现是什么",
+    "intent": "ask_symptom",
+    "status": "ok",
+    "entity": "糖尿病",
+    "total_ms": 187.4
+  },
+  {
+    "time": "2026-11-26T15:06:29",
+    "question": "维生素A缺乏病需要做什么检查",
+    "intent": "ask_check",
+    "status": "ok",
+    "entity": "维生素A缺乏病",
+    "total_ms": 188.7
+  },
+  {
+    "time": "2026-11-26T15:06:29",
+    "question": "片吸虫病怎么确诊要做什么检查",
+    "intent": "ask_check",
+    "status": "ok",
+    "entity": "片吸虫病",
+    "total_ms": 96.4
+  },
+  {
+    "time": "2026-11-26T15:06:28",
+    "question": "感冒有哪些症状",
+    "intent": "ask_symptom",
+    "status": "ok",
+    "entity": "感冒",
+    "total_ms": 161.4
+  },
+  {
+    "time": "2026-11-26T15:06:28",
+    "question": "风热感冒的临床表现是什么",
+    "intent": "ask_symptom",
+    "status": "ok",
+    "entity": "风热感冒",
+    "total_ms": 109.3
+  },
+  {
+    "time": "2026-11-26T15:06:28",
+    "question": "急性咽炎有哪些症状",
+    "intent": "ask_symptom",
+    "status": "ok",
+    "entity": "急性咽炎",
+    "total_ms": 22.0
+  },
+  {
+    "time": "2026-11-26T15:06:28",
+    "question": "慢性胃炎的临床表现是什么",
+    "intent": "ask_symptom",
+    "status": "ok",
+    "entity": "慢性胃炎",
+    "total_ms": 29.0
+  },
+  {
+    "time": "2026-11-26T15:06:28",
+    "question": "高血压有哪些症状",
+    "intent": "ask_symptom",
+    "status": "ok",
+    "entity": "高血压",
+    "total_ms": 26.2
+  },
+  {
+    "time": "2026-11-26T15:06:27",
+    "question": "梨状肌症候群有哪些症状",
+    "intent": "ask_symptom",
+    "status": "ok",
+    "entity": "梨状肌症候群",
+    "total_ms": 162.2
+  },
+  {
+    "time": "2026-11-26T15:06:27",
+    "question": "肺棘球蚴病的临床表现是什么",
+    "intent": "ask_symptom",
+    "status": "ok",
+    "entity": "肺棘球蚴病",
+    "total_ms": 134.0
+  },
+  {
+    "time": "2026-11-26T15:06:26",
+    "question": "片吸虫病的临床表现是什么",
+    "intent": "ask_symptom",
+    "status": "ok",
+    "entity": "片吸虫病",
+    "total_ms": 190.4
+  },
+  {
+    "time": "2026-11-26T15:06:26",
+    "question": "皮肤白血病有哪些症状",
+    "intent": "ask_symptom",
+    "status": "ok",
+    "entity": "皮肤白血病",
+    "total_ms": 166.3
+  },
+  {
+    "time": "2026-11-26T15:06:26",
+    "question": "老年人急性阑尾炎的临床表现是什么",
+    "intent": "ask_symptom",
+    "status": "ok",
+    "entity": "老年人急性阑尾炎",
+    "total_ms": 251.9
+  },
+  {
+    "time": "2026-11-26T15:06:25",
+    "question": "糖尿病应该用什么药物治疗",
+    "intent": "ask_drug",
+    "status": "ok",
+    "entity": "糖尿病",
+    "total_ms": 211.6
+  },
+  {
+    "time": "2026-11-26T15:06:25",
+    "question": "维生素A缺乏病有哪些症状",
+    "intent": "ask_symptom",
+    "status": "ok",
+    "entity": "维生素A缺乏病",
+    "total_ms": 190.6
+  },
+  {
+    "time": "2026-11-26T15:06:24",
+    "question": "慢性胃炎应该用什么药物治疗",
+    "intent": "ask_drug",
+    "status": "ok",
+    "entity": "慢性胃炎",
+    "total_ms": 101.3
+  },
+  {
+    "time": "2026-11-26T15:06:24",
+    "question": "高血压吃什么药",
+    "intent": "ask_drug",
+    "status": "ok",
+    "entity": "高血压",
+    "total_ms": 187.6
+  },
+  {
+    "time": "2026-11-26T15:06:23",
+    "question": "风热感冒应该用什么药物治疗",
+    "intent": "ask_drug",
+    "status": "ok",
+    "entity": "风热感冒",
+    "total_ms": 98.9
+  },
+  {
+    "time": "2026-11-26T15:06:23",
+    "question": "急性咽炎吃什么药",
+    "intent": "ask_drug",
+    "status": "ok",
+    "entity": "急性咽炎",
+    "total_ms": 101.3
+  },
+  {
+    "time": "2026-11-26T15:06:22",
+    "question": "梨状肌症候群吃什么药",
+    "intent": "ask_drug",
+    "status": "ok",
+    "entity": "梨状肌症候群",
+    "total_ms": 115.6
+  },
+  {
+    "time": "2026-11-26T15:06:22",
+    "question": "肺棘球蚴病应该用什么药物治疗",
+    "intent": "ask_drug",
+    "status": "ok",
+    "entity": "肺棘球蚴病",
+    "total_ms": 39.0
+  }
+]
