@@ -65,6 +65,7 @@ KB_ENABLE_WATCHDOG = _env_bool("KB_ENABLE_WATCHDOG", True)
 BACKUP_CRON_HOUR = _env_int("BACKUP_CRON_HOUR", 2)
 BACKUP_DRY_RUN = _env_bool("BACKUP_DRY_RUN", True)
 BACKUP_REPO = _env("BACKUP_REPO", "")
+BACKUP_BRANCH = _env("BACKUP_BRANCH", "backup")
 BACKUP_WORKDIR = BASE_DIR / _env("BACKUP_WORKDIR", "backups/workdir")
 
 # 服务

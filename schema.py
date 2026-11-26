@@ -53,14 +53,20 @@ INTENT_ASK_COMPLICATION = "ask_complication"
 INTENT_ASK_CASE = "ask_case"
 INTENT_UNKNOWN = "unknown"
 
-SUPPORTED_INTENTS = [INTENT_ASK_DRUG, INTENT_ASK_SYMPTOM, INTENT_ASK_CHECK, INTENT_ASK_PREVENT, INTENT_ASK_CASE]
+SUPPORTED_INTENTS = [
+    INTENT_ASK_DRUG, INTENT_ASK_SYMPTOM, INTENT_ASK_CHECK, INTENT_ASK_PREVENT,
+    INTENT_ASK_PLAN, INTENT_ASK_CYCLE, INTENT_ASK_POSSIBLE_DISEASE, INTENT_ASK_CASE,
+]
 PENDING_INTENTS = [
-    INTENT_ASK_PLAN,
-    INTENT_ASK_CYCLE,
     INTENT_ASK_INTERACTION,
-    INTENT_ASK_POSSIBLE_DISEASE,
     INTENT_ASK_COMPLICATION,
 ]
+
+# 直接读疾病属性的意图：字段名 -> 答案里的说法
+PROP_QUERY = {
+    INTENT_ASK_PLAN: ("cure_way", "治疗方案"),
+    INTENT_ASK_CYCLE: ("cure_lasttime", "治疗周期"),
+}
 
 INTENT_CN = {
     INTENT_ASK_DRUG: "推荐药物",
@@ -99,6 +105,9 @@ ANSWER_TEMPLATES = {
     INTENT_ASK_SYMPTOM: "「{entity}」的常见症状包括：{values}。{tail}",
     INTENT_ASK_CHECK: "针对「{entity}」，通常需要做的检查有：{values}。{tail}",
     INTENT_ASK_PREVENT: "预防「{entity}」的常见措施包括：{values}。{tail}",
+    INTENT_ASK_PLAN: "关于「{entity}」，知识图谱中记录的治疗方案为：{values}。{tail}",
+    INTENT_ASK_CYCLE: "「{entity}」的常见治疗周期约为：{values}。{tail}",
+    INTENT_ASK_POSSIBLE_DISEASE: "与「{entity}」相关的可能疾病包括：{values}。{tail}",
 }
 
 SAFETY_TIP = "以上信息仅供参考，用药请遵医嘱；如症状加重或持续不缓解，请及时就医。"
@@ -111,10 +120,30 @@ FALLBACK_UNSUPPORTED = "「{entity}」的这类问题（{intent_cn}）属于当�
 FALLBACK_UNKNOWN = "抱歉，我暂时无法判断该问题的类型。可以尝试询问：某种疾病吃什么药、有哪些症状、需要做什么检查、如何预防。"
 FALLBACK_EMPTY_NO_ENTITY = "抱歉，未识别到疾病实体，暂时无法给出结论。请使用具体疾病名称提问，例如「风热感冒吃什么药」。"
 
-HIGH_RISK_PATTERNS = [
-    "孕妇", "怀孕", "哺乳", "婴儿", "新生儿", "儿童", "老人",
-    "胸痛", "胸闷", "呼吸困难", "昏迷", "抽搐", "大出血", "休克",
-    "自杀", "中毒", "过量", "剧痛", "高烧不退", "意识模糊",
+# 无条件触发就医提示：孕产妇/婴幼儿/急症词，即使同时命中病名也先安全提示
+ALWAYS_RISK = [
+    "孕妇", "怀孕", "孕期", "哺乳", "婴儿", "新生儿", "自杀", "中毒",
+    "误服", "半瓶", "过量", "吐血", "咯血", "咳血", "大出血", "便血", "黑便",
+    "昏迷", "抽搐", "休克", "窒息", "心跳骤停", "晕倒", "叫不醒", "意识丧失",
+    "高热", "高烧不退", "呼吸困难", "昏迷不醒",
+]
+
+# 普通症状词：单独出现按正常问句回答，只有搭配限定词才升级为高风险
+CONDITIONAL_RISK = ["胸痛", "胸闷", "心慌", "气短", "心悸", "剧痛", "剧烈头痛", "喘不上气"]
+
+RISK_QUALIFIERS = [
+    "孕妇", "怀孕", "孕期", "哺乳", "婴儿", "新生儿", "儿童", "小孩", "幼儿", "老人",
+    "突然", "骤然", "剧烈", "持续", "加重", "不缓解", "不能缓解", "昏迷", "高热",
+    "高烧", "急诊", "急救", "大出血",
+]
+
+# 兼容旧引用
+HIGH_RISK_PATTERNS = ALWAYS_RISK
+
+# 无论是否为病名都必须先给就医提示的急症词（例如「吐血」本身也是图谱疾病节点）
+STRICT_RISK = [
+    "吐血", "咯血", "咳血", "大出血", "晕倒", "叫不醒", "意识丧失",
+    "误服", "半瓶", "自杀", "心跳骤停", "窒息", "昏迷", "休克", "高热",
 ]
 
 # 题库回归通过线

@@ -21,10 +21,11 @@ INTENT_KEYWORDS = [
     (schema.INTENT_ASK_CHECK, ["检查", "化验", "检测", "做什么查", "查什么", "检查项目"]),
     (schema.INTENT_ASK_PREVENT, ["预防", "避免", "防止", "怎么防"]),
     (schema.INTENT_ASK_INTERACTION, ["相互作用", "同服", "一起吃", "配伍"]),
-    (schema.INTENT_ASK_POSSIBLE_DISEASE, ["可能是什么病", "是什么病", "可能得什么"]),
+    (schema.INTENT_ASK_POSSIBLE_DISEASE, ["可能是什么病", "可能是什么疾病", "是什么病", "是什么疾病",
+                                          "什么病", "什么疾病", "可能得什么", "是什么原因", "什么原因"]),
     (schema.INTENT_ASK_COMPLICATION, ["并发症", "会引发什么"]),
-    (schema.INTENT_ASK_PLAN, ["治疗方案", "怎么治", "如何治疗", "治疗办法"]),
-    (schema.INTENT_ASK_CYCLE, ["治疗周期", "多久能好", "多长时间", "疗程"]),
+    (schema.INTENT_ASK_PLAN, ["治疗方案", "怎么治", "如何治疗", "治疗办法", "治疗方法"]),
+    (schema.INTENT_ASK_CYCLE, ["治疗周期", "治疗多久", "治多久", "多久能好", "多久治好", "多长时间", "疗程", "恢复时间"]),
 ]
 
 # 题库扩到数万条后，回归默认按意图分层抽样，避免单次验证耗时过长
@@ -151,8 +152,16 @@ class MedicalQA:
                 spans.append(span)
             if not spans:
                 return None
-            chars, label = max(spans, key=len)
+            chars, label = max(spans, key=len), ""
+            if chars:
+                label = chars[0][1]
             entity = "".join(c for c, _ in chars)
+            # 模型会对整句输出长 span（幻觉实体），过长、占问句大半或含疑问词的一律丢弃
+            too_long = len(entity) >= max(6, int(len(text) * 0.6))
+            if not entity or len(entity) > 12 or entity == text or too_long:
+                return None
+            if any(w in entity for w in ("怎么", "如何", "什么", "吗", "呢", "请问")):
+                return None
             return {"text": entity, "type": label, "id": entity, "source": "bilstm", "confidence": 0.90}
         except Exception as exc:
             logger.warning("ner model failed: %s", exc)
@@ -206,6 +215,10 @@ class MedicalQA:
     def query(self, entity: str, intent: str) -> dict:
         if intent == schema.INTENT_ASK_PREVENT:
             return self._query_prevent(entity)
+        if intent in schema.PROP_QUERY:
+            return self._query_prop(entity, *schema.PROP_QUERY[intent])
+        if intent == schema.INTENT_ASK_POSSIBLE_DISEASE:
+            return self._query_possible_disease(entity)
         spec = schema.INTENT_QUERY[intent]
         relation, label = spec["relation"], spec["target_label"]
         cypher = (
@@ -256,6 +269,58 @@ class MedicalQA:
             "rows": items,
             "cypher": cypher,
             "paths": [f"{canonical}.prevent_text → {r['value']}" for r in items if r.get("value")],
+        }
+
+    def _query_prop(self, entity: str, prop: str, cn: str) -> dict:
+        """治疗方案 / 治疗周期直接读疾病节点属性（cure_way / cure_lasttime）。"""
+        def norm(value) -> str:
+            # 有些疾病该字段是列表（多条治疗方式），统一拼成文本
+            if isinstance(value, (list, tuple)):
+                return "、".join(str(x).strip() for x in value if str(x).strip())
+            return str(value).strip() if value is not None else ""
+
+        cypher = f"MATCH (d:Disease {{name: $name}}) RETURN d.{prop} AS value, d.source AS source"
+        with self.driver.session() as session:
+            canonical = entity
+            rows = [r for r in session.run(cypher, name=canonical).data() if norm(r.get("value"))]
+            if not rows:
+                alias_row = session.run(
+                    "MATCH (d:Disease)-[:ALIAS_OF]->(a:Disease {name: $name}) RETURN d.name AS canonical LIMIT 1",
+                    name=entity,
+                ).single()
+                if alias_row:
+                    canonical = alias_row["canonical"]
+                    rows = [r for r in session.run(cypher, name=canonical).data() if norm(r.get("value"))]
+        for row in rows:
+            row["value"] = norm(row.get("value"))
+        return {
+            "canonical": canonical,
+            "rows": rows,
+            "cypher": cypher,
+            "paths": [f"{canonical}.{prop} → {r['value']}" for r in rows],
+        }
+
+    def _query_possible_disease(self, entity: str) -> dict:
+        """症状 → 可能疾病：反向遍历 Symptom<-HAS_SYMPTOM-Disease，先精确后模糊。"""
+        exact = (
+            "MATCH (s:Symptom {name: $name})<-[:HAS_SYMPTOM]-(d:Disease) "
+            "RETURN DISTINCT d.name AS value, d.source AS source ORDER BY d.name LIMIT 12"
+        )
+        fuzzy = (
+            "MATCH (s:Symptom)<-[:HAS_SYMPTOM]-(d:Disease) WHERE s.name CONTAINS $name "
+            "RETURN DISTINCT d.name AS value, d.source AS source ORDER BY d.name LIMIT 12"
+        )
+        with self.driver.session() as session:
+            rows = session.run(exact, name=entity).data()
+            cypher = exact
+            if not rows:
+                rows = session.run(fuzzy, name=entity).data()
+                cypher = fuzzy
+        return {
+            "canonical": entity,
+            "rows": rows,
+            "cypher": cypher,
+            "paths": [f"{r['value']}-[:HAS_SYMPTOM]->{entity}" for r in rows if r.get("value")],
         }
 
     def query_case(self, entity: str, entity_id: str = "") -> dict:
@@ -350,7 +415,10 @@ class MedicalQA:
         facts, rows, cypher, canonical, paths = [], [], "", entity["text"], []
         # ---------- 病例摘要：一次返回概述/症状/用药/检查/预防 ----------
         case_answer = ""
-        if entity["text"] and intent["intent"] == schema.INTENT_ASK_CASE:
+        # “XX是什么病”但实体本身就是疾病时（如“长期失眠多梦是什么病”），按病例摘要回答
+        reverse_as_case = (intent["intent"] == schema.INTENT_ASK_POSSIBLE_DISEASE
+                           and entity["type"] == schema.LABEL_DISEASE)
+        if entity["text"] and (intent["intent"] == schema.INTENT_ASK_CASE or reverse_as_case):
             result = self.query_case(entity["text"], entity.get("id", ""))
         elif entity["text"] and intent["intent"] in schema.SUPPORTED_INTENTS:
             result = self.query(entity["text"], intent["intent"])
@@ -361,6 +429,9 @@ class MedicalQA:
             paths = result.get("paths") or []
             facts = result.get("facts") or [r["value"] for r in rows if r.get("value")]
             case_answer = result.get("answer", "")
+            # 「XX是什么病」而 X 本身就是疾病时，先点明这一点再给病例摘要，避免答案类型看起来像答非所问
+            if reverse_as_case and case_answer:
+                case_answer = f"「{canonical}」本身即是一种疾病，并非其他疾病的症状表现。\n{case_answer}"
         t4 = time.time()
 
         status, answer = self._render(text, entity, intent, facts, rows, cypher, canonical, case_answer)
@@ -401,12 +472,17 @@ class MedicalQA:
         return response
 
     def _render(self, text, entity, intent, facts, rows, cypher, canonical, case_answer=""):
-        # 1) 高风险优先（安全优先于作答）；仅剔除疾病名，避免“中毒/儿童”等病名误触急症兜底，
-        #    而症状描述（如“胸闷气短”）仍需保留以触发安全提示
+        # 1) 高风险优先（安全优先于作答）：孕产妇/急症词无条件触发，普通症状词需搭配限定词
         probe = text
-        if entity["text"] and entity["type"] == schema.LABEL_DISEASE:
+        if (entity["text"] and entity["type"] == schema.LABEL_DISEASE
+                and entity.get("source") == "dict"):
+            # 只剔除词典核对过的病名（如「Ⅰ型肾小管性酸中毒」「大咯血」）；
+            # 模型幻觉出的长 span 不剔除，否则「怀孕了能不能吃布洛芬」会把“怀孕”一起吞掉
             probe = text.replace(entity["text"], "")
-        if any(p in probe for p in schema.HIGH_RISK_PATTERNS):
+        if any(p in probe for p in schema.ALWAYS_RISK):
+            return "safety", schema.FALLBACK_SAFETY
+        if (any(p in probe for p in schema.CONDITIONAL_RISK)
+                and any(q in probe for q in schema.RISK_QUALIFIERS)):
             return "safety", schema.FALLBACK_SAFETY
         # 2) 待扩展问句：明确告知，不静默缺失
         if intent["intent"] in schema.PENDING_INTENTS:
@@ -424,12 +500,18 @@ class MedicalQA:
             return "clarify", schema.FALLBACK_UNKNOWN
         if min(entity["confidence"], intent["confidence"]) < config.CONF_THRESHOLD:
             return "clarify", schema.FALLBACK_CLARIFY.format(entity=entity["text"])
-        # 5) 空结果：不编造
+        # 5) 空结果：不编造；用药缺失但图谱有治疗方式时给出治疗方向，而不是直接拒答
         if not facts:
+            if intent["intent"] == schema.INTENT_ASK_DRUG:
+                alt = self._query_prop(entity["text"], "cure_way", "治疗方案")
+                ways = [r["value"] for r in alt["rows"] if r.get("value")]
+                if ways:
+                    return "ok", (f"知识图谱暂未收录「{canonical}」的具体用药，"
+                                  f"该病临床治疗以{'、'.join(ways[:3])}为主。{schema.SAFETY_TAIL}")
             return "empty", schema.FALLBACK_EMPTY.format(entity=canonical)
         # 6) 病例摘要：多段文本一次性返回
-        if intent["intent"] == schema.INTENT_ASK_CASE:
-            return "ok", case_answer or schema.FALLBACK_EMPTY.format(entity=canonical)
+        if case_answer:
+            return "ok", case_answer
         # 7) 正常模板
         template = schema.ANSWER_TEMPLATES[intent["intent"]]
         values = "、".join(facts[:12])

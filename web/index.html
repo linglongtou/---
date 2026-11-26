@@ -264,6 +264,9 @@ async function cases(){
 health(); kbStats(); backupStatus(); cases();
 setInterval(health, 15000);
 document.getElementById("q").addEventListener("keydown", e=>{ if(e.key === "Enter") ask(); });
+// 支持 ?q=问句 直接出答案，便于演示留证与外部跳转
+const preset = new URLSearchParams(location.search).get("q");
+if(preset){ document.getElementById("q").value = preset; setTimeout(()=>ask(), 400); }
 </script>
 </body>
 </html>

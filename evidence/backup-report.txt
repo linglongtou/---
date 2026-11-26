@@ -1,9 +1,9 @@
 {
-  "time": "2026-11-20T14:32:36",
+  "time": "2026-11-26T15:06:10",
   "dry_run": true,
   "files": 49,
   "hits": [],
-  "duration_ms": 6050,
-  "package": "backups/backup-20261120-143236.tar.gz",
+  "duration_ms": 5837,
+  "package": "backups/backup-20261126-150610.tar.gz",
   "status": "dry_run"
 }

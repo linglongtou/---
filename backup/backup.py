@@ -158,7 +158,10 @@ def _git_push(files: list) -> str:
     else:
         repo = Repo(workdir)
     repo.git.add(A=True)
+    # 容器内 GnuTLS 走 HTTP/2 会中断 TLS 连接（recv error -110），固定 HTTP/1.1
+    repo.git.config("http.version", "HTTP/1.1")
     commit = repo.index.commit(f"backup: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     if repo.remotes:
-        repo.remotes.origin.push()
+        # 备份推独立分支，避免与代码分支互相覆盖
+        repo.remotes.origin.push(refspec=f"HEAD:refs/heads/{config.BACKUP_BRANCH}")
     return commit.hexsha[:8]
