@@ -7,8 +7,8 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-from config import (BACKUP_DIR, BACKUP_DRY_RUN, BACKUP_REPO, BACKUP_SSH_KEY, BASE_DIR,
-                    COLLECTION, LOG_DIR, QDRANT_URL)
+from config import (BACKUP_BRANCH, BACKUP_DIR, BACKUP_DRY_RUN, BACKUP_REPO, BACKUP_SSH_KEY,
+                    BACKUP_TOKEN, BASE_DIR, COLLECTION, LOG_DIR, QDRANT_URL)
 from backup.sensitive import scan_files
 from rag import store
 
@@ -107,20 +107,26 @@ def init_ssh() -> bool:
 
 
 def _push(package: Path) -> str:
+    """把备份包提交并推到独立分支；token 只在本条命令里用，不写进 .git/config。"""
     from git import Repo
 
     REPO_DIR.mkdir(parents=True, exist_ok=True)
     if not (REPO_DIR / ".git").exists():
-        if not BACKUP_REPO:
-            raise RuntimeError("BACKUP_REPO 未配置")
-        Repo.clone_from(BACKUP_REPO, REPO_DIR)
+        repo = Repo.init(REPO_DIR)
+    else:
+        repo = Repo(REPO_DIR)
     shutil.copy2(package, REPO_DIR / package.name)
-    repo = Repo(REPO_DIR)
     repo.git.add(A=True)
-    repo.index.commit(f"backup: {datetime.now():%Y-%m-%d %H:%M:%S}")
-    if repo.remotes:
-        repo.remote().push()
-    return repo.head.commit.hexsha[:8]
+    # 容器内 GnuTLS 走 HTTP/2 会中断 TLS 连接，固定 HTTP/1.1
+    repo.git.config("http.version", "HTTP/1.1")
+    commit = repo.index.commit(f"backup: {datetime.now():%Y-%m-%d %H:%M:%S}")
+    if not BACKUP_REPO:
+        raise RuntimeError("BACKUP_REPO 未配置")
+    url = BACKUP_REPO
+    if BACKUP_TOKEN and url.startswith("https://github.com/"):
+        url = url.replace("https://", f"https://x-access-token:{BACKUP_TOKEN}@", 1)
+    repo.git.push(url, f"HEAD:refs/heads/{BACKUP_BRANCH}")
+    return commit.hexsha[:8]
 
 
 def _save_status(status: dict) -> None:
@@ -159,9 +165,10 @@ def run_backup() -> dict:
             "files": len(files), "at": started.isoformat(timespec="seconds"),
             "dry_run": BACKUP_DRY_RUN}
 
-    if BACKUP_DRY_RUN or not init_ssh():
+    if BACKUP_DRY_RUN:
         status = {"status": "dry_run", **base}
     else:
+        init_ssh()  # 配了 SSH Key 就准备好；没配则走 HTTPS + BACKUP_TOKEN
         try:
             status = {"status": "pushed", "commit": _push(package), **base}
         except Exception as exc:

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0F6E56">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon.png">
+<title>医药问答 · App 壳</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"PingFang SC",sans-serif;background:#f4f6f5;color:#1f2328;font-size:14px}
+header{background:#0F6E56;color:#fff;padding:14px 16px 12px;position:sticky;top:0;z-index:2}
+header h1{margin:0;font-size:16px;font-weight:500}
+header p{margin:4px 0 0;font-size:11px;opacity:.8}
+#health{display:flex;gap:12px;margin-top:8px;font-size:11px;flex-wrap:wrap}
+#health span{display:flex;align-items:center;gap:4px;opacity:.95}
+.dot{width:7px;height:7px;border-radius:50%;background:#c9d1cd}
+.dot.ok{background:#7ee2b8}
+main{padding:12px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{white-space:nowrap;padding:7px 11px;border:1px solid #d0d7de;border-radius:999px;background:#fff;font-size:12px;color:#1f2328}
+.card{background:#fff;border:1px solid #e3e8e5;border-radius:12px;padding:12px;margin-bottom:10px}
+.bar{display:flex;gap:8px}
+input{flex:1;min-width:0;padding:10px;border:1px solid #d0d7de;border-radius:10px;font-size:14px}
+.send{padding:10px 16px;border:0;border-radius:10px;background:#0F6E56;color:#fff;font-size:14px}
+.tag{display:inline-block;padding:2px 8px;border-radius:6px;background:#eef1f4;font-size:11px;color:#57606a}
+.answer{margin-top:8px;white-space:pre-wrap;line-height:1.62}
+.ev{border-top:1px solid #eef1f4;padding:8px 0 0;margin-top:8px;font-size:12px;color:#57606a}
+.metric{display:flex;align-items:center;gap:8px;font-size:11px;color:#57606a;margin:3px 0}
+.track{flex:1;height:6px;background:#eef1f4;border-radius:3px;overflow:hidden}
+.fill{height:100%;background:#1D9E75}
+.title{font-size:12px;color:#57606a;margin:0 0 8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>医药问答系统 · 方案 B</h1>
+  <p>移动端 APP 壳 · GET /health · GET /demo/cases · POST /ask</p>
+  <div id="health"><span><i class="dot"></i>连接中…</span></div>
+</header>
+<main>
+  <div class="chips" id="cases"></div>
+  <div class="card" style="margin-top:10px">
+    <div class="bar"><input id="q" placeholder="输入疾病 / 症状 / 药品" value="高血压吃什么药？"><button class="send" onclick="ask()">发送</button></div>
+  </div>
+  <div class="card"><p class="title">回答</p><div id="answer" style="color:#57606a">等待提问…</div></div>
+  <div class="card"><p class="title">证据与耗时</p><div id="evidence" style="font-size:12px;color:#57606a">—</div><div id="timings"></div></div>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const dot=v=>`<i class="dot ${v?'ok':''}"></i>`;
+async function init(){
+  try{
+    const h=await (await fetch("/health")).json();
+    $("#health").innerHTML=
+      `<span>${dot(h.qdrant.ok)}Qdrant ${h.qdrant.points} 点</span>`+
+      `<span>${dot(h.embedding.ok)}Embedding 0.6B</span>`+
+      `<span>${dot(h.llm_api.configured)}LLM ${h.llm_api.mock?'Mock':(h.llm_api.configured?'已配置':'未配置')}</span>`;
+  }catch(e){ $("#health").innerHTML="<span>服务不可用</span>"; }
+  try{
+    const cs=await (await fetch("/demo/cases")).json();
+    $("#cases").innerHTML=cs.map(c=>`<button onclick="quick('${c}')">${c}</button>`).join("");
+  }catch(e){}
+  if(new URLSearchParams(location.search).get("q")==="1") ask();
+}
+function quick(q){ $("#q").value=q; ask(); }
+async function ask(){
+  const q=$("#q").value.trim(); if(!q)return;
+  $("#answer").textContent="处理中…"; $("#evidence").textContent="—"; $("#timings").innerHTML="";
+  const r=await (await fetch("/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:q})})).json();
+  $("#answer").innerHTML=`<span class="tag">${r.status||"ok"}</span><div class="answer">${r.answer||""}</div>`;
+  $("#evidence").innerHTML=(r.evidence||[]).map((e,i)=>
+    `<div class="ev">[${i+1}] ${e.source} / ${e.section} · score ${e.score}</div>`).join("")||"无证据（命中兜底）";
+  const t=r.timings||{},total=t.total||1;
+  $("#timings").innerHTML=Object.entries(t).filter(([k])=>k!=="total").map(([k,v])=>
+    `<div class="metric"><span style="width:52px">${k}</span><span class="track"><span class="fill" style="width:${Math.min(100,v/total*100)}%"></span></span><span>${Math.round(v)} ms</span></div>`).join("")
+    +`<div class="metric"><b>total ${Math.round(total)} ms</b></div>`;
+}
+init();
+if("serviceWorker" in navigator){ navigator.serviceWorker.register("/sw.js").catch(()=>{}); }
+</script>
+</body>
+</html>

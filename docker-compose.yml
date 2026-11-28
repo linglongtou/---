@@ -79,6 +79,7 @@ services:
       - ./logs:/app/logs
       - ./backups:/app/backups
       - ./web:/app/web
+      - ./mobile:/app/mobile:ro
     depends_on:
       qdrant:
         condition: service_healthy

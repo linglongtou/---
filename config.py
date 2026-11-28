@@ -84,6 +84,10 @@ KB_ENABLE_WATCHDOG = _env_bool("KB_ENABLE_WATCHDOG", True)
 BACKUP_CRON_HOUR = _env_int("BACKUP_CRON_HOUR", 2)
 BACKUP_DRY_RUN = _env_bool("BACKUP_DRY_RUN", True)
 BACKUP_REPO = _env("BACKUP_REPO", "")
+# 备份推独立分支，避免与代码分支（main / scheme-b）互相覆盖
+BACKUP_BRANCH = _env("BACKUP_BRANCH", "backup-b")
+# 只从运行环境注入，不写进仓库与 .git/config
+BACKUP_TOKEN = _env("BACKUP_TOKEN", "")
 BACKUP_SSH_KEY = os.getenv("BACKUP_SSH_KEY", "")
 
 # 服务

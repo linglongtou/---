@@ -41,6 +41,18 @@ def home():
     return FileResponse("web/index.html")
 
 
+@app.get("/app")
+def app_shell():
+    """移动端 APP 壳：只依赖 /health、/demo/cases、/ask 三个接口。"""
+    return FileResponse("mobile/index.html")
+
+
+@app.get("/sw.js")
+def service_worker():
+    # Service Worker 必须由根路径下发，作用域才能覆盖整站
+    return FileResponse("web/sw.js", media_type="application/javascript")
+
+
 @app.get("/manifest.json")
 def manifest():
     return FileResponse("web/manifest.json")
@@ -49,6 +61,11 @@ def manifest():
 @app.get("/icon.png")
 def icon():
     return FileResponse("web/icon.png")
+
+
+@app.get("/icon-512.png")
+def icon512():
+    return FileResponse("web/icon-512.png")
 
 
 @app.get("/health")

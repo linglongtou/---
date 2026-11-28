@@ -48,6 +48,21 @@ def exists(chunk_id: int) -> bool:
     return bool(points)
 
 
+def existing_ids() -> set[int]:
+    """一次性拉全量点 ID：避免逐条 retrieve 产生上万次 HTTP 往返（引擎抖动时会整体阻塞）。"""
+    ids: set[int] = set()
+    offset = None
+    while True:
+        points, offset = client.scroll(
+            collection_name=COLLECTION, limit=4096, offset=offset,
+            with_payload=False, with_vectors=False,
+        )
+        ids.update(p.id for p in points)
+        if offset is None:
+            break
+    return ids
+
+
 UPSERT_BATCH = 256  # Qdrant 单请求 JSON 上限 32MB，全量 1 万块需分批，否则 400 拒绝
 
 
