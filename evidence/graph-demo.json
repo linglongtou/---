@@ -1,0 +1,31 @@
+{
+  "status": "ok",
+  "answer": "关于「感冒」，知识图谱中记录的常用药物有：伤风停胶囊、依托红霉素片、匹多莫德分散片、喉痛灵片、头孢丙烯分散片、头孢拉定胶囊、愈美胶囊、感冒灵颗粒、抗病毒口服液、洛索洛芬钠片、洛索洛芬钠胶囊、消炎片、穿心莲片、肺宁片、蒲公英颗粒、酚咖片、银芩胶囊、阿莫西林颗粒、风油精、麻黄止嗽丸。\n\n以上仅供参考，不能替代专业诊断，用药需遵医嘱，如症状加重或持续不缓解请及时就医。",
+  "question": "感冒吃什么药",
+  "entity": [
+    "感冒"
+  ],
+  "model": "mock-extractive",
+  "evidence": [
+    {
+      "source": "Neo4j 图谱",
+      "section": "推荐药物",
+      "doc_id": "graph://感冒",
+      "score": 1.0,
+      "text": "伤风停胶囊、依托红霉素片、匹多莫德分散片、喉痛灵片、头孢丙烯分散片、头孢拉定胶囊、愈美胶囊、感冒灵颗粒、抗病毒口服液、洛索洛芬钠片、洛索洛芬钠胶囊、消炎片、穿心莲片、肺宁片、蒲公英颗粒、酚咖片、银芩胶囊、阿莫西林颗粒、风油精、麻黄止嗽丸"
+    }
+  ],
+  "timings": {
+    "cypher": 5.07,
+    "embed": 0.0,
+    "search": 0.0,
+    "llm": 0.0,
+    "verify": 0.0,
+    "total": 5.56
+  },
+  "safety_notice": "以上仅供参考，不能替代专业诊断，用药需遵医嘱，如症状加重或持续不缓解请及时就医。",
+  "answer_source": "graph",
+  "intent": "ask_drug",
+  "intent_cn": "推荐药物",
+  "cypher": "MATCH (d:Disease {name: $name})-[:HAS_DRUG]->(m:Drug) RETURN m.name AS value ORDER BY value"
+}

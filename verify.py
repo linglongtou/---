@@ -1,4 +1,4 @@
-"""全量验证：4 项静态检查 + 8 项运行判据，任一失败整体不通过，输出写入 logs/。"""
+"""全量验证：4 项静态检查 + 14 项运行判据，任一失败整体不通过，输出写入 logs/。"""
 import json
 import shutil
 import subprocess
@@ -50,6 +50,7 @@ def http_post(url: str, payload: dict | None = None) -> str:
 def static_checks() -> list[tuple[str, bool, str]]:
     files = ["docker-compose.yml", "Dockerfile", "GUI.py", "web/index.html",
              "rag/embed.py", "rag/store.py", "rag/ingest.py", "rag/llm.py", "rag/pipeline.py",
+             "rag/graph.py", "rag/intent.py",
              "backup/scheduler.py", "tools/download_model.py", "up.sh", "up.ps1",
              "verify.sh", "verify.ps1"]
     missing = [f for f in files if not (BASE / f).exists()]
@@ -80,8 +81,8 @@ def runtime_checks() -> list[tuple[str, bool, str]]:
         return body.get("status") in {"ok", "empty", "clarify", "safety", "api_error"}, \
             f"status={body.get('status')} embed+search={cost}ms"
 
-    add("V1 四容器运行", lambda: (
-        len([x for x in run([DOCKER, "compose", "ps", "--status", "running", "-q"]).stdout.split()]) == 4,
+    add("V1 五容器运行", lambda: (
+        len([x for x in run([DOCKER, "compose", "ps", "--status", "running", "-q"]).stdout.split()]) == 5,
         run([DOCKER, "compose", "ps", "--format", "{{.Name}} {{.Status}}"]).stdout.replace("\n", " | ")))
     add("V2 本地 0.6B 模型", lambda: (
         (lambda body: body["embedding"]["ok"])(json.loads(http_get(f"{API}/health"))),
@@ -97,6 +98,9 @@ def runtime_checks() -> list[tuple[str, bool, str]]:
         "status" in json.loads(http_post(f"{API}/admin/backup/run")), ""))
     add("V8 演示页可达", lambda: (
         "医药问答" in http_get(f"{API}/"), ""))
+    add("V9 Neo4j 图谱已建", lambda: (
+        (lambda g: g.get("ok") and g.get("diseases", 0) > 1000)(json.loads(http_get(f"{API}/health"))["graph"]),
+        str(json.loads(http_get(f"{API}/health"))["graph"])))
 
     add("B-V1 编码+检索<150ms", lambda: (
         (lambda t: t.get("embed") is not None and t.get("embed", 0) + t.get("search", 0) < 150)(
@@ -107,6 +111,10 @@ def runtime_checks() -> list[tuple[str, bool, str]]:
         str(sorted(state.get("ask", {}).get("timings", {})))))
     add("B-V4 答案带安全提示", lambda: (
         "仅供参考" in state.get("ask", {}).get("answer", ""), ""))
+    add("B-V5 图谱 Cypher 路由", lambda: (lambda body: (
+        body.get("answer_source") == "graph" and body.get("intent") == "ask_drug" and bool(body.get("cypher")),
+        f"intent={body.get('intent')} route={body.get('answer_source')} cypher={str(body.get('cypher'))[:60]}"
+    ))(json.loads(http_post(f"{API}/ask", {"question": "感冒吃什么药"}))))
     return checks
 
 

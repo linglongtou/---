@@ -11,6 +11,7 @@ from config import CORPUS_DIR, DICT_PATH
 from rag import embed, store
 
 SUPPORTED = {".md", ".txt", ".html", ".htm", ".pdf", ".csv", ".jsonl"}
+UPSERT_CHUNK = 256  # 每批编码 256 条并立即写库，兼顾进度可见与中断续跑
 # 结构化问答数据集的字段别名
 QUESTION_KEYS = ("question", "问题", "title")
 ANSWER_KEYS = ("answer", "回答", "response", "content")
@@ -166,6 +167,7 @@ def ingest_paths(paths: list[Path]) -> dict:
     """增量入库：只对新增块编码，已存在的 chunk_id 跳过。"""
     stats = {"scanned": 0, "chunks": 0, "added": 0, "skipped": 0, "embed_ms": 0.0, "total_chunks": store.count_points()}
     fresh: list[dict] = []
+    known = store.existing_ids()
     for path in paths:
         path = Path(path)
         if path.suffix.lower() not in SUPPORTED or not path.is_file():
@@ -174,18 +176,28 @@ def ingest_paths(paths: list[Path]) -> dict:
         chunks = split_and_tag(path)
         stats["chunks"] += len(chunks)
         for c in chunks:
-            if store.exists(c["chunk_id"]):
+            if c["chunk_id"] in known:
                 stats["skipped"] += 1
             else:
                 fresh.append(c)
     if fresh:
         t0 = time.perf_counter()
-        vectors = embed.encode_docs([c["text"] for c in fresh])
+        # 分批编码 + 分批写库：既能打印真实进度，也让中途中断只丢最后一批，不必整轮重跑
+        total, done = len(fresh), 0
+        for start in range(0, total, UPSERT_CHUNK):
+            batch = fresh[start:start + UPSERT_CHUNK]
+            vectors = embed.encode_docs([c["text"] for c in batch])
+            for c, v in zip(batch, vectors):
+                c["dense"] = v
+            store.upsert_chunks(batch)
+            done += len(batch)
+            elapsed = time.perf_counter() - t0
+            rate = done / elapsed if elapsed else 0.0
+            eta = (total - done) / rate if rate else 0.0
+            print(f"[ingest] {done}/{total} chunks  {rate:.2f}/s  "
+                  f"elapsed={elapsed:.0f}s  eta={eta:.0f}s", flush=True)
         stats["embed_ms"] = round((time.perf_counter() - t0) * 1000, 2)
-        for c, v in zip(fresh, vectors):
-            c["dense"] = v
-        store.upsert_chunks(fresh)
-        stats["added"] = len(fresh)
+        stats["added"] = total
     stats["total_chunks"] = store.count_points()
     return stats
 

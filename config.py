@@ -63,6 +63,12 @@ COLLECTION = _env("COLLECTION", "medqa_chunks")
 MONGO_URI = _env("MONGO_URI", "mongodb://medical:medical_dev_pwd@localhost:27017/medical?authSource=admin")
 MONGO_DB = _env("MONGO_DB", "medical")
 
+# 图谱（方案 B 的图谱层，与向量层互为兜底）
+NEO4J_URI = _env("NEO4J_URI", "bolt://localhost:7688")
+NEO4J_USER = _env("NEO4J_USER", "neo4j")
+NEO4J_PASSWORD = _env("NEO4J_PASSWORD", "medical_dev_pwd")
+GRAPH_FILE = _abs(_env("GRAPH_FILE", "data/structured/疾病结构化数据_症状药物检查.jsonl"))
+
 # 检索与生成
 RAG_MIN_SCORE = _env_float("RAG_MIN_SCORE", 0.25)
 RAG_CLARIFY_SCORE = _env_float("RAG_CLARIFY_SCORE", 0.50)
@@ -84,6 +90,10 @@ KB_ENABLE_WATCHDOG = _env_bool("KB_ENABLE_WATCHDOG", True)
 BACKUP_CRON_HOUR = _env_int("BACKUP_CRON_HOUR", 2)
 BACKUP_DRY_RUN = _env_bool("BACKUP_DRY_RUN", True)
 BACKUP_REPO = _env("BACKUP_REPO", "")
+# 备份推独立分支，避免与代码分支（main / scheme-b）互相覆盖
+BACKUP_BRANCH = _env("BACKUP_BRANCH", "backup-b")
+# 只从运行环境注入，不写进仓库与 .git/config
+BACKUP_TOKEN = _env("BACKUP_TOKEN", "")
 BACKUP_SSH_KEY = os.getenv("BACKUP_SSH_KEY", "")
 
 # 服务

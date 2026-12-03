@@ -1,20 +1,22 @@
-﻿验证时间 2026-11-26 14:04:52
+﻿验证时间 2026-12-03 14:36:15
 
 PASS S1 Compose 语法
 PASS S2 Python 可编译
 PASS S3 关键文件齐备
 PASS S4 脚本齐备
-PASS V1 四容器运行  medqa-api Up 51 seconds (healthy) | medqa-backup Up 51 seconds | medqa-qdrant Up 51 seconds (healthy) | medqa-rag-mongo Up 51 seconds (healthy) | 
+PASS V1 五容器运行  medqa-api Up 25 seconds (healthy) | medqa-backup Up 30 minutes | medqa-qdrant Up 30 minutes (healthy) | medqa-rag-mongo Up 30 minutes (healthy) | medqa-rag-neo4j Up 13 minutes (healthy) | 
 PASS V2 本地 0.6B 模型  Qwen3-Embedding-0.6B-ONNX
 PASS V3 在线 API 已配置
 PASS V4 向量库 1024/COSINE
-PASS V5 问答链路  status=ok embed+search=65.48ms
+PASS V5 问答链路  status=ok embed+search=0.0ms
 PASS V6 自动入库
 PASS V7 备份链路
 PASS V8 演示页可达
-PASS B-V1 编码+检索<150ms  {'embed': 55.14, 'search': 10.34, 'llm': 0.07, 'verify': 0.03, 'total': 65.68}
-PASS B-V2 五段耗时齐全  ['embed', 'llm', 'search', 'total', 'verify']
+PASS V9 Neo4j 图谱已建  {'ok': True, 'nodes': 50835, 'diseases': 8807, 'relations': 188996, 'labels': {'Prevent': 28878, 'Disease': 8807, 'Symptom': 5997, 'Drug': 3800, 'Check': 3353}}
+PASS B-V1 编码+检索<150ms  {'cypher': 7.06, 'embed': 0.0, 'search': 0.0, 'llm': 0.0, 'verify': 0.0, 'total': 7.79}
+PASS B-V2 五段耗时齐全  ['cypher', 'embed', 'llm', 'search', 'total', 'verify']
 PASS B-V4 答案带安全提示
+PASS B-V5 图谱 Cypher 路由  intent=ask_drug route=graph cypher=MATCH (d:Disease {name: $name})-[:HAS_DRUG]->(m:Drug) RETURN
 
 全部通过
-日志: E:\python人工智能\实验六-医学\medqa-rag\logs\verify-20261126-140452.log
+日志: E:\python人工智能\实验六-医学\medqa-rag\logs\verify-20261203-143615.log

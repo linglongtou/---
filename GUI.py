@@ -9,7 +9,7 @@ from backup.backup import last_status, run_backup
 from config import (COLLECTION, EMBED_BACKEND, EMBED_DIM, EMBED_MODEL_DIR,
                     LLM_BASE_URL, LLM_MOCK, LLM_MODEL)
 from kb.auto_add import last_kb_stats, sync_once
-from rag import embed, ingest, store
+from rag import embed, graph, ingest, store
 from rag.llm import configured as llm_configured
 from rag.pipeline import rag_answer
 
@@ -36,9 +36,30 @@ def check_embedding() -> dict:
             "model": EMBED_MODEL_DIR.name, "dim": dim, "expect_dim": EMBED_DIM}
 
 
+def check_graph() -> dict:
+    """图谱健康检查：Neo4j 未起或未建图时返回 ok=False，问答自动降级到向量链路。"""
+    try:
+        stats = graph.graph_stats()
+        return {"ok": stats["diseases"] > 0, **stats}
+    except Exception as exc:
+        return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+
+
 @app.get("/")
 def home():
     return FileResponse("web/index.html")
+
+
+@app.get("/app")
+def app_shell():
+    """移动端 APP 壳：只依赖 /health、/demo/cases、/ask 三个接口。"""
+    return FileResponse("mobile/index.html")
+
+
+@app.get("/sw.js")
+def service_worker():
+    # Service Worker 必须由根路径下发，作用域才能覆盖整站
+    return FileResponse("web/sw.js", media_type="application/javascript")
 
 
 @app.get("/manifest.json")
@@ -51,6 +72,11 @@ def icon():
     return FileResponse("web/icon.png")
 
 
+@app.get("/icon-512.png")
+def icon512():
+    return FileResponse("web/icon-512.png")
+
+
 @app.get("/health")
 def health():
     info = store.collection_info()
@@ -60,6 +86,7 @@ def health():
         "qdrant": {"ok": info["exists"], "collection": COLLECTION,
                    "size": info["size"], "distance": info["distance"], "points": info["points"]},
         "embedding": embedding,
+        "graph": check_graph(),
         "llm_api": {"base_url": LLM_BASE_URL, "model": LLM_MODEL,
                     "configured": llm_configured(), "mock": LLM_MOCK},
     }
@@ -80,6 +107,12 @@ def ask(body: Ask):
 def admin_init():
     created = store.init_collection()
     return {"ok": True, "created": created, **store.collection_info()}
+
+
+@app.post("/admin/graph/build")
+def graph_build():
+    """全量重建图谱（MERGE 幂等，重复调用不会让节点翻倍）。"""
+    return graph.build()
 
 
 @app.post("/admin/kb/sync")

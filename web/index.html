@@ -46,7 +46,7 @@ const $=s=>document.querySelector(s);
 async function init(){
   try{
     const h=await (await fetch("/health")).json();
-    $("#health").innerHTML=`组件状态　<span class="dot ${h.qdrant.ok?'ok':''}"></span>Qdrant (${h.qdrant.points} 点)　<span class="dot ${h.embedding.ok?'ok':''}"></span>Embedding 0.6B　<span class="dot ${h.llm_api.configured?'ok':''}"></span>LLM API ${h.llm_api.mock?'Mock·抽取式':h.llm_api.configured?'已配置':'未配置'} (${h.llm_api.model||'—'})`;
+    $("#health").innerHTML=`组件状态　<span class="dot ${h.qdrant.ok?'ok':''}"></span>Qdrant (${h.qdrant.points} 点)　<span class="dot ${h.graph.ok?'ok':''}"></span>Neo4j (${h.graph.diseases||0} 疾病)　<span class="dot ${h.embedding.ok?'ok':''}"></span>Embedding 0.6B　<span class="dot ${h.llm_api.configured?'ok':''}"></span>LLM API ${h.llm_api.mock?'Mock·抽取式':h.llm_api.configured?'已配置':'未配置'} (${h.llm_api.model||'—'})`;
   }catch(e){ $("#health").textContent="健康检查失败："+e; }
   const cs=await (await fetch("/demo/cases")).json();
   $("#cases").innerHTML=cs.map(c=>`<button onclick="quick('${c}')">${c}</button>`).join("");
@@ -58,7 +58,10 @@ async function ask(){
   const q=$("#q").value.trim(); if(!q)return;
   $("#answer").textContent="处理中…"; $("#evidence").innerHTML=""; $("#timings").innerHTML="";
   const r=await (await fetch("/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:q})})).json();
-  $("#answer").innerHTML=`<span class="tag">${r.status||'ok'}</span><div style="margin-top:8px;white-space:pre-wrap">${r.answer||''}</div>`;
+  const route=r.answer_source==='graph'?'图谱 Cypher':'向量检索';
+  const intent=r.intent?`<span class="tag">意图 ${r.intent_cn||r.intent}</span>`:'';
+  const cypher=r.cypher?`<details style="margin-top:8px;font-size:12px;color:#57606a"><summary>查看执行的 Cypher</summary><pre style="white-space:pre-wrap">${r.cypher}</pre></details>`:'';
+  $("#answer").innerHTML=`<span class="tag">${r.status||'ok'}</span>${intent}<span class="tag">${route}</span><div style="margin-top:8px;white-space:pre-wrap">${r.answer||''}</div>${cypher}`;
   $("#evidence").innerHTML=(r.evidence||[]).map((e,i)=>`<div class="ev"><b>[${i+1}]</b> ${e.source} / ${e.section}　score ${e.score}<details><summary>查看原文</summary><div>${e.text}</div></details></div>`).join('')||'无证据（命中兜底）';
   const t=r.timings||{},total=t.total||1;
   $("#timings").innerHTML=Object.entries(t).filter(([k])=>k!=='total').map(([k,v])=>`<div class="metric"><span style="width:64px">${k}</span><span class="track"><span class="fill" style="width:${Math.min(100,v/total*100)}%"></span></span><span>${Math.round(v)} ms</span></div>`).join('')+`<div class="metric"><b>total ${Math.round(total)} ms</b></div>`;
@@ -72,6 +75,7 @@ async function stats(){
 async function sync(){ const r=await (await fetch("/admin/kb/sync",{method:"POST"})).json(); $("#kb").textContent=JSON.stringify(r); }
 async function backup(){ const r=await (await fetch("/admin/backup/run",{method:"POST"})).json(); $("#bk").textContent=JSON.stringify(r); }
 init();
+if("serviceWorker" in navigator){ navigator.serviceWorker.register("/sw.js").catch(()=>{}); }
 </script>
 </body>
 </html>

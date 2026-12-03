@@ -56,6 +56,25 @@ services:
       timeout: 5s
       retries: 12
 
+  neo4j:
+    image: neo4j:5.26-community
+    container_name: medqa-rag-neo4j
+    restart: unless-stopped
+    ports:
+      - "${HOST_NEO4J_HTTP_PORT:-7476}:7474"
+      - "${HOST_NEO4J_BOLT_PORT:-7688}:7687"
+    environment:
+      NEO4J_AUTH: neo4j/medical_dev_pwd
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 256m
+    volumes:
+      - neo4j_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p medical_dev_pwd 'RETURN 1' || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+
   api:
     build: .
     image: medqa-rag:latest
@@ -72,6 +91,9 @@ services:
       EMBED_MODEL_DIR: /app/models/Qwen3-Embedding-0.6B-ONNX
       QDRANT_URL: http://qdrant:6333
       MONGO_URI: mongodb://medical:medical_dev_pwd@mongo:27017/medical?authSource=admin
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: medical_dev_pwd
     volumes:
       - ./models:/app/models:ro
       - ./data:/app/data
@@ -79,11 +101,14 @@ services:
       - ./logs:/app/logs
       - ./backups:/app/backups
       - ./web:/app/web
+      - ./mobile:/app/mobile:ro
     depends_on:
       qdrant:
         condition: service_healthy
       mongo:
         condition: service_started
+      neo4j:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
       interval: 15s
@@ -117,4 +142,5 @@ volumes:
   ollama_models:
   qdrant_data:
   mongo_data:
+  neo4j_data:
   backup_repo:

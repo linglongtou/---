@@ -33,18 +33,31 @@ def configured() -> bool:
     return LLM_MOCK or bool(LLM_BASE_URL and LLM_API_KEY and LLM_MODEL)
 
 
-def _first_sentence(text: str) -> str:
-    # 引用校验把 。！？；\n 都当句末，抽取时同样切开，保证每个 bullet 只有一句、只挂一个引用
-    parts = [s.strip() for s in re.split(r"(?<=[。！？；\n])", text or "")]
-    for part in parts:
-        if len(part) >= 10:
-            return part.rstrip("。！？；")
-    return ""
+def _sentences(text: str) -> list[str]:
+    """按引用校验同样使用的句末符切句，保证每个 bullet 只有一句。"""
+    return [s.strip() for s in re.split(r"(?<=[。！？；\n])", text or "") if len(s.strip()) >= 8]
 
 
-def mock_generate(hits: list) -> str:
+def _bigrams(text: str) -> set[str]:
+    return {text[i:i + 2] for i in range(len(text) - 1)}
+
+
+def _best_sentence(question: str, text: str) -> str:
+    """在片段里挑与问句重合度最高的一句，而不是机械取第一句。"""
+    q = _bigrams(question or "")
+    sentences = _sentences(text)
+    if not sentences:
+        return ""
+    if not q:
+        return sentences[0].rstrip("。！？；")
+    best = max(sentences, key=lambda s: len(q & _bigrams(s)))
+    return best.rstrip("。！？；")[:160]
+
+
+def mock_generate(question: str, hits: list) -> str:
     """抽取式兜底：只摘录检索片段原句并标注引用，不生成任何新内容。"""
     lines = ["知识库检索结果："]
+    seen: set[str] = set()
     used = 0
     for i, h in enumerate(hits, 1):
         body = "\n".join(line for line in (h.payload.get("text") or "").splitlines()
@@ -52,9 +65,10 @@ def mock_generate(hits: list) -> str:
         # 结构化问答优先摘录「答：」之后的结论句，而不是患者主诉
         if "答：" in body:
             body = body.split("答：", 1)[1]
-        sentence = _first_sentence(body)
-        if not sentence:
+        sentence = _best_sentence(question, body)
+        if not sentence or sentence in seen:
             continue
+        seen.add(sentence)
         lines.append(f"- {sentence}[{i}]。")
         used += 1
         if used >= 3:
@@ -64,7 +78,7 @@ def mock_generate(hits: list) -> str:
 
 def generate(question: str, hits: list) -> str:
     if LLM_MOCK:
-        return mock_generate(hits)
+        return mock_generate(question, hits)
     blocks = "\n".join(
         f"[{i + 1}] {h.payload.get('source', '')} / {h.payload.get('section', '')}\n{h.payload.get('text', '')}"
         for i, h in enumerate(hits)
