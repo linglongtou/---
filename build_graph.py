@@ -7,12 +7,16 @@ from neo4j import GraphDatabase
 
 import config
 from extract import split_name_alias
+from link_isolated import chapter_of, load_categories
 from schema import FIELD_REL_MAP, LABELS, RELATIONS
 
 logger = logging.getLogger("build_graph")
 
 NODE_BATCH = 5000
 REL_BATCH = 5000
+
+# 解析失败的垃圾标题（39 疾病百科原文里存在），建图阶段直接丢弃，避免重建时又冒出来
+JUNK_NAMES = {"无标题文档", "未命名"}
 
 REL_QUERY = {
     "HAS_DRUG": ("Drug", "HAS_DRUG"),
@@ -143,10 +147,12 @@ def build_from_clean(records: list = None) -> dict:
     diseases = {}
     targets = {label: {} for label in LABELS if label != "Disease"}
     relations = {}
+    classify = {}
+    categories = load_categories(config.DATA_DIR / "icd10" / "icd-10.csv")
 
     for record in records:
         name, alias = split_name_alias(record.get("name", ""))
-        if not name:
+        if not name or name in JUNK_NAMES or name.startswith("无标题"):
             continue
         source = record.get("source") or ""
         props = {
@@ -158,6 +164,14 @@ def build_from_clean(records: list = None) -> dict:
             "cure_lasttime": record.get("cure_lasttime") or "",
             "cure_way": [str(x) for x in (record.get("cure_way") or []) if x],
         }
+        # ICD-10 病名只有名字和编码，重建时顺手补分类边，避免每次重建又留下一批孤立节点
+        code = (record.get("icd10") or "").strip()
+        if code:
+            props["icd10"] = code
+            roman, title = chapter_of(code)
+            if roman:
+                classify[name] = {"cat": code[:3], "cat_name": categories.get(code[:3], code[:3]),
+                                  "chapter": roman, "chapter_name": title}
         if name in diseases:
             # 同一疾病多条来源时，后到的非空字段更完整，覆盖先到值
             for key, value in props.items():
@@ -220,6 +234,19 @@ def build_from_clean(records: list = None) -> dict:
                         "ON CREATE SET r.source = row.source, r.created_at = timestamp()",
                         rows=chunk,
                     ).consume()
+            if classify:
+                rows = [{"d": n, **v} for n, v in classify.items()]
+                for chunk in _chunks(rows, REL_BATCH):
+                    session.run(
+                        "UNWIND $rows AS row "
+                        "MATCH (d:Disease {name: row.d}) "
+                        "MERGE (c:IcdCategory {code: row.cat}) "
+                        "ON CREATE SET c.created_at = timestamp() "
+                        "SET c.name = row.cat_name, c.chapter = row.chapter, "
+                        "    c.chapter_name = row.chapter_name, c.updated_at = timestamp() "
+                        "MERGE (d)-[r:CLASSIFIED_AS]->(c) ON CREATE SET r.source = 'ICD-10'",
+                        rows=chunk,
+                    ).consume()
     finally:
         driver.close()
 
@@ -229,8 +256,18 @@ def build_from_clean(records: list = None) -> dict:
         "targets": {label: len(v) for label, v in targets.items()},
         "relations": sum(len(v) for v in relations.values()),
         "rel_detail": {rel: len(v) for rel, v in relations.items()},
+        "classified": len(classify),
         "records": len(records),
     }
+    # 重建后补齐孤立疾病节点：ICD 分类归属 + 问答语料字面共现，保证重跑后仍无孤立节点
+    from link_isolated import link_all
+
+    stats["link_isolated"] = link_all()["after"]
+
+    # Wikidata P2176 药-病关系（CC0），按病名精确匹配，不新建疾病节点
+    from wikidata_drug import link_all as link_wikidata
+
+    stats["wikidata"] = link_wikidata()
     logger.info("build_from_clean %s", {k: stats[k] for k in ("nodes", "diseases", "relations")})
     _write_log({"build_from_clean": stats})
     return stats

@@ -140,6 +140,13 @@ def sync_once(inbox=None) -> dict:
             build_assets.build(force=True)
         except Exception as exc:
             logger.warning("rebuild assets failed: %s", exc)
+    # 入库可能改动 Disease 节点关系，收尾补一次孤立节点（ICD 分类 + 问答共现）
+    try:
+        from link_isolated import link_all
+
+        stats["isolated_after"] = link_all()["after"]["isolated"]
+    except Exception as exc:
+        logger.warning("link isolated failed: %s", exc)
     _log(stats)
     return stats
 

@@ -14,6 +14,7 @@ from neo4j import GraphDatabase
 from pymongo import MongoClient, UpdateOne
 
 import config
+from link_isolated import chapter_of, load_categories
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
 logger = logging.getLogger("icd10")
@@ -56,12 +57,17 @@ def graph_names(driver) -> set:
 
 
 def merge_nodes(driver, rows: list) -> int:
+    # 同时补齐 ICD 分类边：新建的 ICD 病名立刻有归属，不会留下孤立节点
     cypher = """
     UNWIND $rows AS row
     MERGE (d:Disease {name: row.name})
     ON CREATE SET d.created_at = timestamp()
     SET d.source = row.source, d.source_url = row.source_url,
         d.icd10 = row.code, d.extracted = true, d.updated_at = timestamp()
+    MERGE (c:IcdCategory {code: row.cat})
+    ON CREATE SET c.name = row.cat_name, c.chapter = row.chapter,
+                  c.chapter_name = row.chapter_name, c.created_at = timestamp()
+    MERGE (d)-[r:CLASSIFIED_AS]->(c) ON CREATE SET r.source = 'ICD-10'
     """
     with driver.session() as session:
         for start in range(0, len(rows), BATCH):
@@ -105,10 +111,16 @@ def main() -> dict:
     driver = GraphDatabase.driver(config.NEO4J_URI, auth=(config.NEO4J_USER, config.NEO4J_PASSWORD))
     try:
         existing = graph_names(driver)
-        new_rows = [
-            {"name": name, "code": code, "source": SOURCE, "source_url": SOURCE_URL}
-            for name, code in sorted(items.items()) if name not in existing
-        ]
+        categories = load_categories(CSV_PATH)
+        new_rows = []
+        for name, code in sorted(items.items()):
+            if name in existing:
+                continue
+            roman, title = chapter_of(code)
+            cat = code[:3]
+            new_rows.append({"name": name, "code": code, "source": SOURCE, "source_url": SOURCE_URL,
+                             "cat": cat, "cat_name": categories.get(cat, cat),
+                             "chapter": roman, "chapter_name": title})
         logger.info("ICD-10 病名 %s 个，图谱已有 %s 个，可补 %s 个",
                     len(items), len(items) - len(new_rows), len(new_rows))
         if not new_rows:

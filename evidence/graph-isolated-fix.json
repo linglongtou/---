@@ -1,0 +1,60 @@
+{
+  "issue": "12,808 个孤立 Disease（占 21,615 的 59.26%）",
+  "at": "2026-12-03T14:35:00",
+  "before": {
+    "disease_total": 21615,
+    "isolated": 12808,
+    "isolated_by_source": {"ICD-10": 12500, "医药问答数据集疾病名（本地抽取）": 307, "39疾病百科": 1},
+    "nodes": 34800,
+    "relations": 153347
+  },
+  "fix": {
+    "icd10_classification": {
+      "关系": "Disease -[:CLASSIFIED_AS]-> IcdCategory",
+      "边数": 12500,
+      "分类节点": 1464,
+      "依据": "data/icd10/icd-10.csv 的编码前 3 位（类目码）；章节按 WHO ICD-10 首字母规则写入属性 chapter / chapter_name，不另建边，保持“关系起点为 Disease”的方向约束"
+    },
+    "qa_mention": {
+      "关系": "Disease -[:MENTIONED_IN]-> QAPair",
+      "边数": 2835,
+      "问答节点": 2203,
+      "依据": "data/corpus_qa/医药问答数据集_10000条.jsonl 原文中字面出现该病名，不做同义合并、不做诊断推断"
+    },
+    "junk_cleanup": {
+      "删除": 1,
+      "名称": "无标题文档",
+      "说明": "39 疾病百科解析失败的垃圾标题；已加入 build_graph.JUNK_NAMES，重建时不会再导入"
+    }
+  },
+  "after": {
+    "disease_total": 21614,
+    "isolated": 0,
+    "nodes": 38466,
+    "relations": 168682,
+    "relations_by_type": {
+      "HAS_DRUG": 59265,
+      "HAS_SYMPTOM": 54633,
+      "NEED_CHECK": 39420,
+      "CLASSIFIED_AS": 12500,
+      "MENTIONED_IN": 2835,
+      "PREVENTS": 26,
+      "ALIAS_OF": 3
+    }
+  },
+  "durability": [
+    "build_graph.build_from_clean 全量重建时按 clean_disease.icd10 直接补 CLASSIFIED_AS 边（重建不再产生孤立节点）",
+    "icd10.merge_nodes 新建 ICD 节点时同步建分类边",
+    "kb.auto_add.sync_once 入库收尾调用 link_isolated.link_all()，入库改动关系后自动补回"
+  ],
+  "regression": {
+    "verify": "13/13 通过（耗时 24.5s）",
+    "graph_check": "nodes=38466；rels=168682；非Disease起点关系=0；重跑节点 38466->38466",
+    "qa_regression": "400/400 (100.0%)",
+    "ingest_idempotent": "二次 added=0，节点 38466->38466"
+  },
+  "honest_limits": [
+    "ICD-10 节点仍然只有病名与分类归属，没有症状/药物/检查内容；问“某 ICD 病名吃什么药”仍会按空内容回落，不会编造",
+    "MENTIONED_IN 只表示字面共现，不代表该问答在讨论该病，也不做同义词合并"
+  ]
+}

@@ -9,13 +9,14 @@ from pymongo import MongoClient
 
 import config
 import schema
+import synonyms
 from clean import clean_text, split_prevent
 from segment import build_words, load_dict
 
 logger = logging.getLogger("qa_service")
 
 INTENT_KEYWORDS = [
-    (schema.INTENT_ASK_CASE, ["病例", "病历", "病案", "案例"]),
+    (schema.INTENT_ASK_CASE, ["病例", "病历", "病案", "案例", "怎么办", "咋办", "怎么处理"]),
     (schema.INTENT_ASK_DRUG, ["吃什么药", "用什么药", "吃啥药", "能不能吃", "能吃什么", "用药", "药物", "药品", "推荐药", "吃什么"]),
     (schema.INTENT_ASK_SYMPTOM, ["症状", "表现", "有哪些不适", "什么感觉", "不适"]),
     (schema.INTENT_ASK_CHECK, ["检查", "化验", "检测", "做什么查", "查什么", "检查项目"]),
@@ -119,11 +120,52 @@ class MedicalQA:
         if best:
             best["confidence"] = round(min(0.99, 0.94 + 0.01 * len(best["text"])), 2)
             return best
+        # 词典收录的是完整剂型名（布洛芬缓释胶囊），口语只说「布洛芬」时用图谱做一次模糊补全
+        hit = self._ner_by_graph(text)
+        if hit:
+            return hit
         if self.ner_model is not None:
             hit = self._ner_by_model(text)
             if hit:
                 return hit
         return {"text": "", "type": "UNKNOWN", "id": None, "source": "none", "confidence": 0.0}
+
+    def _ner_by_graph(self, text: str):
+        """短问句里只出现药品通用名时，回图谱找包含该词的规范节点名。"""
+        q = text.strip(" ?,.，。！!")
+        if len(q) < 3 or any(ch in q for ch in "，。？！,?!"):
+            return None
+        cypher = ("MATCH (g:Drug) WHERE g.name CONTAINS $q "
+                  "RETURN g.name AS name ORDER BY size(g.name) LIMIT 1")
+        try:
+            with self.driver.session() as session:
+                row = session.run(cypher, q=q).single()
+                # 「布洛芬是什么药」只有前缀是药名，退一步用与药品名的最长公共前缀再查
+                if not row:
+                    probe = self._drug_prefix(q)
+                    row = session.run(cypher, q=probe).single() if probe else None
+        except Exception as exc:
+            logger.warning("graph ner failed: %s", exc)
+            return None
+        if not row:
+            return None
+        return {"text": row["name"], "type": schema.LABEL_DRUG, "id": row["name"],
+                "source": "graph", "confidence": 0.92}
+
+    def _drug_prefix(self, text: str) -> str:
+        """在图谱药品名里找与问句相同的最长公共前缀（至少 3 字），用于「布洛芬是什么药」。"""
+        if not hasattr(self, "_drug_names"):
+            cypher = "MATCH (g:Drug) RETURN g.name AS name"
+            with self.driver.session() as session:
+                self._drug_names = [r["name"] for r in session.run(cypher).data() if r.get("name")]
+        best = ""
+        for name in self._drug_names:
+            n = 0
+            while n < min(len(name), len(text)) and name[n] == text[n]:
+                n += 1
+            if n >= 3 and n > len(best):
+                best = text[:n]
+        return best
 
     def _ner_by_model(self, text: str):
         try:
@@ -323,6 +365,78 @@ class MedicalQA:
             "paths": [f"{r['value']}-[:HAS_SYMPTOM]->{entity}" for r in rows if r.get("value")],
         }
 
+    def query_symptom_drug(self, symptom: str) -> dict:
+        """症状本身没有直接药物：走 症状→疾病→药物 两跳，按药物条目数排序取前 5 个疾病。"""
+        cypher = (
+            "MATCH (d:Disease)-[:HAS_SYMPTOM]->(:Symptom {name: $name}) "
+            "MATCH (d)-[:HAS_DRUG]->(g:Drug) "
+            "WITH d, count(g) AS n, collect(g.name)[0..3] AS drugs "
+            "RETURN d.name AS disease, n, drugs ORDER BY n DESC LIMIT 5"
+        )
+        with self.driver.session() as session:
+            rows = session.run(cypher, name=symptom).data()
+        if not rows:
+            return {"canonical": symptom, "rows": [], "cypher": cypher, "paths": [], "facts": []}
+        lines = [f"「{symptom}」是症状，不能直接对应到某一种药。以下疾病可能以它为主要表现（按相关药物条目数排序）："]
+        for row in rows:
+            lines.append(f"· {row['disease']}：{'、'.join(row['drugs'])} 等")
+        lines.append("同一症状可能对应多种疾病，用药方向差异很大；请先就诊明确诊断，不要自行按症状服药。")
+        return {
+            "canonical": symptom,
+            "rows": [{"value": row["disease"], "source": "graph"} for row in rows],
+            "cypher": cypher,
+            "paths": [f"{row['disease']}-[:HAS_SYMPTOM]->{symptom}" for row in rows],
+            "facts": [row["disease"] for row in rows],
+            "answer": "\n".join(lines),
+        }
+
+    def query_drug(self, drug: str) -> dict:
+        """药品视角：反向查该药在图中关联的疾病，回答「这药是治什么的」。"""
+        exact = ("MATCH (d:Disease)-[:HAS_DRUG]->(g:Drug {name: $name}) "
+                 "RETURN DISTINCT d.name AS value, d.source AS source ORDER BY d.name LIMIT 15")
+        fuzzy = ("MATCH (d:Disease)-[:HAS_DRUG]->(g:Drug) WHERE g.name CONTAINS $name "
+                 "RETURN DISTINCT d.name AS value, d.source AS source ORDER BY d.name LIMIT 15")
+        name_cypher = ("MATCH (g:Drug) WHERE g.name CONTAINS $name "
+                       "RETURN g.name AS name ORDER BY size(g.name) LIMIT 1")
+        with self.driver.session() as session:
+            rows = session.run(exact, name=drug).data()
+            cypher, canonical = exact, drug
+            if not rows:
+                rows = session.run(fuzzy, name=drug).data()
+                cypher = fuzzy
+                hit = session.run(name_cypher, name=drug).single()
+                if hit:
+                    canonical = hit["name"]
+        values = [r["value"] for r in rows if r.get("value")]
+        answer = ""
+        if values:
+            answer = (f"「{canonical}」在知识图谱中与以下疾病存在用药关联：{'、'.join(values[:12])}。"
+                      f"具体适应症、剂量与禁忌需由医生或药师确认，请勿自行按药名服药。{schema.SAFETY_TAIL}")
+        return {
+            "canonical": canonical,
+            "rows": rows,
+            "cypher": cypher,
+            "paths": [f"{r['value']}-[:HAS_DRUG]->{canonical}" for r in rows if r.get("value")],
+            "facts": values,
+            "answer": answer,
+        }
+
+    def suggest(self, text: str) -> list[str]:
+        """图谱里找名称相近的疾病/药品，用于未识别时给出可操作的替代问法。"""
+        q = text.strip(" ?,.，。！!")
+        if len(q) < 2:
+            return []
+        cypher = ("MATCH (n) WHERE (n:Disease OR n:Drug) "
+                  "AND (n.name CONTAINS $q OR $q CONTAINS n.name) "
+                  "RETURN labels(n)[0] AS label, n.name AS name ORDER BY size(n.name) LIMIT 5")
+        try:
+            with self.driver.session() as session:
+                rows = session.run(cypher, q=q).data()
+        except Exception as exc:
+            logger.warning("suggest failed: %s", exc)
+            return []
+        return [f"{r['name']}（{schema.LABEL_CN.get(r['label'], r['label'])}）" for r in rows]
+
     def query_case(self, entity: str, entity_id: str = "") -> dict:
         """病例摘要：把疾病概述、症状、用药、检查、预防合并成一份结构化病例。"""
         cypher = (
@@ -406,6 +520,7 @@ class MedicalQA:
     def answer(self, question: str, debug: bool = False) -> dict:
         t0 = time.time()
         text = self.preprocess(question)
+        text, alias_hits = synonyms.normalize(text)
         t1 = time.time()
         entity = self.ner(text)
         t2 = time.time()
@@ -415,13 +530,36 @@ class MedicalQA:
         facts, rows, cypher, canonical, paths = [], [], "", entity["text"], []
         # ---------- 病例摘要：一次返回概述/症状/用药/检查/预防 ----------
         case_answer = ""
+        drug_answer = ""
+        # 只问药名（芬必得、阿莫西林）时按药品视角回答：反向查该药关联的疾病；
+        # 病例/治疗/周期/相互作用这类明确问法不抢答，仍走原有分支
+        drug_focus = (bool(entity["text"]) and entity["type"] == schema.LABEL_DRUG
+                      and intent["intent"] not in (schema.INTENT_ASK_CASE, schema.INTENT_ASK_PLAN,
+                                                   schema.INTENT_ASK_CYCLE, schema.INTENT_ASK_INTERACTION,
+                                                   schema.INTENT_ASK_COMPLICATION))
         # “XX是什么病”但实体本身就是疾病时（如“长期失眠多梦是什么病”），按病例摘要回答
         reverse_as_case = (intent["intent"] == schema.INTENT_ASK_POSSIBLE_DISEASE
                            and entity["type"] == schema.LABEL_DISEASE)
+        if drug_focus:
+            # 药品问句统一按「推荐药物」意图呈现，避免模型把药名判成症状类意图
+            intent = {"intent": schema.INTENT_ASK_DRUG,
+                      "confidence": max(intent["confidence"], 0.9),
+                      "source": f"{intent['source']}+drug_focus"}
         if entity["text"] and (intent["intent"] == schema.INTENT_ASK_CASE or reverse_as_case):
             result = self.query_case(entity["text"], entity.get("id", ""))
+        elif drug_focus:
+            result = self.query_drug(entity["text"])
+            drug_answer = result.get("answer", "")
         elif entity["text"] and intent["intent"] in schema.SUPPORTED_INTENTS:
-            result = self.query(entity["text"], intent["intent"])
+            if intent["intent"] == schema.INTENT_ASK_DRUG and entity["type"] == schema.LABEL_SYMPTOM:
+                # 症状本身没有药物关系，走 症状→疾病→药物 两跳，避免「拉肚子吃什么药」直接空答
+                result = self.query_symptom_drug(entity["text"])
+            elif intent["intent"] == schema.INTENT_ASK_DRUG and entity["type"] == schema.LABEL_DISEASE:
+                result = self.query(entity["text"], intent["intent"])
+                if not result["rows"]:
+                    result = self.query_symptom_drug(entity["text"]) or result
+            else:
+                result = self.query(entity["text"], intent["intent"])
         else:
             result = None
         if result:
@@ -434,7 +572,8 @@ class MedicalQA:
                 case_answer = f"「{canonical}」本身即是一种疾病，并非其他疾病的症状表现。\n{case_answer}"
         t4 = time.time()
 
-        status, answer = self._render(text, entity, intent, facts, rows, cypher, canonical, case_answer)
+        status, answer = self._render(text, entity, intent, facts, rows, cypher, canonical,
+                                      case_answer, drug_answer)
         total = round((time.time() - t0) * 1000, 1)
         response = {
             "question": question,
@@ -468,10 +607,13 @@ class MedicalQA:
                 "question": text, "tokens": [t for t in text],
                 "entity": entity, "intent": intent, "facts": facts,
             }
+        if alias_hits:
+            response["evidence"]["aliases"] = alias_hits
         self._log(response)
         return response
 
-    def _render(self, text, entity, intent, facts, rows, cypher, canonical, case_answer=""):
+    def _render(self, text, entity, intent, facts, rows, cypher, canonical, case_answer="",
+                drug_answer=""):
         # 1) 高风险优先（安全优先于作答）：孕产妇/急症词无条件触发，普通症状词需搭配限定词
         probe = text
         if (entity["text"] and entity["type"] == schema.LABEL_DISEASE
@@ -490,17 +632,29 @@ class MedicalQA:
                 entity=canonical or entity["text"], intent_cn=schema.INTENT_CN[intent["intent"]],
                 path=schema.PENDING_INTENT_PLAN[intent["intent"]],
             )
-        # 3) 未识别实体：问句本身带明确医学意图时请求补充疾病名，否则按空结果拒答
+        # 3) 药品视角：只给药名时回答它关联的疾病，而不是报“未识别到疾病”
+        if drug_answer:
+            if any(k in text for k in ("怎么吃", "用法", "用量", "吃几次", "副作用", "不良反应", "禁忌")):
+                return "clarify", (f"知识图谱只收录药品与疾病的用药关联，不包含「{canonical}」的剂量、"
+                                   f"用法或不良反应数据。请查看药品说明书或咨询药师、医生，"
+                                   f"不要自行调整用量。{schema.SAFETY_TAIL}")
+            return "ok", drug_answer
+        # 4) 未识别实体：先给图谱里名称相近的条目，再退回请求补充疾病名
         if not entity["text"]:
+            names = self.suggest(text)
+            if names:
+                return "clarify", (f"知识图谱中没有与「{text}」完全匹配的条目，名称相近的有："
+                                   f"{'、'.join(names)}。可以用其中完整名称重新提问，"
+                                   f"例如「{names[0].split('（')[0]} 吃什么药」。")
             if intent["source"] == "rule" and intent["intent"] in schema.SUPPORTED_INTENTS:
                 return "clarify", schema.FALLBACK_CLARIFY.format(entity="相关疾病")
             return "empty", schema.FALLBACK_EMPTY_NO_ENTITY
-        # 4) 未知意图 / 低置信度
+        # 5) 未知意图 / 低置信度
         if intent["intent"] == schema.INTENT_UNKNOWN:
             return "clarify", schema.FALLBACK_UNKNOWN
         if min(entity["confidence"], intent["confidence"]) < config.CONF_THRESHOLD:
             return "clarify", schema.FALLBACK_CLARIFY.format(entity=entity["text"])
-        # 5) 空结果：不编造；用药缺失但图谱有治疗方式时给出治疗方向，而不是直接拒答
+        # 6) 空结果：不编造；用药缺失但图谱有治疗方式时给出治疗方向，而不是直接拒答
         if not facts:
             if intent["intent"] == schema.INTENT_ASK_DRUG:
                 alt = self._query_prop(entity["text"], "cure_way", "治疗方案")
@@ -509,10 +663,10 @@ class MedicalQA:
                     return "ok", (f"知识图谱暂未收录「{canonical}」的具体用药，"
                                   f"该病临床治疗以{'、'.join(ways[:3])}为主。{schema.SAFETY_TAIL}")
             return "empty", schema.FALLBACK_EMPTY.format(entity=canonical)
-        # 6) 病例摘要：多段文本一次性返回
+        # 7) 病例摘要：多段文本一次性返回
         if case_answer:
             return "ok", case_answer
-        # 7) 正常模板
+        # 8) 正常模板
         template = schema.ANSWER_TEMPLATES[intent["intent"]]
         values = "、".join(facts[:12])
         return "ok", template.format(entity=canonical, values=values, tail=schema.SAFETY_TAIL)
