@@ -10,8 +10,11 @@ from neo4j import GraphDatabase
 
 
 def norm(text: str) -> str:
-    """去空格与中英文括号，便于「复方感冒灵颗粒（无糖型）」这类差异对齐。"""
-    return re.sub(r"[（）()\s·]", "", text or "")
+    """去掉剂型前缀/商品名括号/集采标记，便于「(0.1g)富马酸喹硫平片」「阿卡波糖片(拜唐苹)」对齐。"""
+    text = re.sub(r"[（(][^（）()]*[）)]", "", text or "")
+    text = re.sub(r"^[\s\-—]*(国集|国|集|带量|基药)[\s\-—]*", "", text)
+    text = re.sub(r"^\(?\d+(\.\d+)?\s*(mg|g|ml|μg|ug|IU|单位)\)?\s*", "", text, flags=re.I)
+    return re.sub(r"[（）()\s·]", "", text)
 
 
 def load_pairs(path: str) -> list[dict]:
