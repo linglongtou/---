@@ -186,3 +186,10 @@ macOS / Linux：
 - 备份默认 `BACKUP_DRY_RUN=true`，只打包与扫描不推送；`.env` 与模型权重不进备份包。
 - `.env` 不入库；提交时只带 `.env.example`。
 - 移动端 APP 只给接入契约与最小壳说明，主演示载体为网页 + PWA。
+
+## 提交包说明
+
+- 代码模块 `kb/`（`auto_add.py`、`question_bank.py`、`__init__.py`）随包提交，`bootstrap.py` 与 `GUI.py` 的 `from kb import ...` 在解压后可正常导入。
+- **模型权重不随包**：`models/**/*.pt`（含历史版本 `v1_2026-11-18/`）不打包，只保留 `vocab.json`、`intent_labels.json`、`ner_tags.json`、`train_log.json` 等训练证据。首次启动时 `bootstrap.py` 检测到 `intent_best.pt` 缺失会自动调用 `train.py` 重训（数据已随包），训练完成后写入 `models/` 挂载卷；若训练失败则整体降级为词典 + 规则通道，问答功能仍可用。
+- `evidence/`（验证日志、演示页与接口截图）与数据获取脚本（`crawler.py`、`extract.py`、`structured.py`、`wikidata_drug.py`、`icd10.py`、`expand_diseases.py`、`import_manufacturer.py`）随包提交。
+- 数据来源：`data/structured/`（39 疾病百科结构化）、`data/icd10/`（ICD-10 中文病名，Apache-2.0）、`data/wikidata/`（Wikidata 药物映射）、`data/hospital_drugs.csv`（政府网站医院药品价格公示）。
