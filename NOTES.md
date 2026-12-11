@@ -216,8 +216,8 @@ PPT 的 9 类问句逐类落到具体实现，**不允许静默缺失**：4 类�
 
 - 评测集：固定 100 题（正常 60 / 症状→可能疾病 4 / 病例 4 / 高风险 8 / 无关 12 / 药名 12），问题与标准答案存 `question_bank`，回归按意图分层抽样。
 - 指标口径：**NER 94%+ / Cypher 命中率 90%+ 均以该 100 题评测集为分母**；线上实体识别以词典通道为主（置信度 0.94–0.99），BiLSTM 仅在词典未命中时兜底，因此不得把模型单独训练的 F1 当作线上准确率。
-- 上下文记忆（扩展项，当前为无状态实现，方案见下）：
-  1. 会话标识：`/ask` 增加可选 `session_id`，缺省由服务端生成并随响应返回；
-  2. 历史记忆：MongoDB 新增 `chat_sessions` 集合，按 `{session_id, turn, question, entity, intent, answer}` 保存最近 5 轮，复用现有 `qa_logs` 连接；
-  3. 上下文检索：当本轮问句缺少实体且上一轮有实体时，用上一轮 `entity` 补全后再走 NER → intent → Cypher；补全失败仍返回 `clarify`，不猜。
-- 多轮回归：扩展实现后需新增「先问感冒吃什么药，再问那要注意什么」用例，断言第二轮实体继承正确。
+- 上下文记忆（已实现，`src/qa_service.py` 第 6 节）：
+  1. 会话标识：`/ask` 接受可选 `session_id`，缺省由服务端生成 12 位并随响应返回，前端存 `sessionStorage` 后续追问自动带上；
+  2. 历史记忆：MongoDB `chat_sessions` 集合按 `{session_id, turn, question, entity, entity_type, intent, status, answer, time}` 保存，**每会话只保留最近 5 轮**（写入后按 `turn` 删除更早记录）；
+  3. 上下文检索：本轮未识别到实体、意图属于可答范围、且问句剔除虚词与意图词后几乎不剩实词（纯追问）时，用上一轮 `entity` 补全再走意图 → Cypher；带陌生实词的问句不继承，仍返回 `empty`/`clarify`，不猜。
+- 多轮回归用例：先问「风热感冒吃什么药」，再问「那要做哪些检查」→ 第二轮 `entity=风热感冒`、`inherited_entity=风热感冒`、`status=ok`；对照组「那量子纠缠怎么影响股票」不继承、`status=empty`。实测记录见 `evidence/a-context-memory.txt`（含 `chat_sessions` 落库快照）。

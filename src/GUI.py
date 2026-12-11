@@ -1,5 +1,6 @@
 """演示服务：网页 / PWA / 移动端 APP 共用的 HTTP 接口。"""
 import logging
+import uuid
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -33,6 +34,8 @@ def qa():
 
 class Question(BaseModel):
     question: str
+    # 可选会话标识：不传则由服务端生成并随响应返回，前端据此串联多轮
+    session_id: str | None = None
 
 
 class ApproveBody(BaseModel):
@@ -106,7 +109,8 @@ def health():
 
 @app.post("/ask")
 def ask(body: Question):
-    return qa().answer(body.question, debug=True)
+    session_id = body.session_id or uuid.uuid4().hex[:12]
+    return qa().answer(body.question, debug=True, session_id=session_id)
 
 
 @app.get("/demo/cases")

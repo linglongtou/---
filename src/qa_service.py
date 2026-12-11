@@ -33,6 +33,15 @@ ner_log = _file_logger("qa.ner", "ner.log")
 cls_log = _file_logger("qa.cls", "cls.log")
 query_log = _file_logger("qa.query", "query.log")
 
+# 会话记忆：chat_sessions 每会话只保留最近 5 轮
+SESSION_KEEP = 5
+# 追问句的虚词与意图词：剔除后若几乎不剩实词，说明本轮是在追问上一轮，可继承实体
+FOLLOW_UP_FILLER = ("那", "那么", "它", "这个", "这种", "该病", "这病", "还要", "还需要",
+                    "要不要", "需不需要", "能不能", "怎么办", "注意", "还有", "呢", "的", "了",
+                    "吗", "啊", "呀", "什么", "哪些", "怎么", "如何", "需要", "应该", "可以",
+                    "要", "做", "该", "还", "会", "能", "是", "都", "有", "我", "你", "再", "又",
+                    "？", "?", "，", ",", "。", "、", " ")
+
 INTENT_KEYWORDS = [
     (schema.INTENT_ASK_CASE, ["病例", "病历", "病案", "案例", "怎么办", "咋办", "怎么处理"]),
     (schema.INTENT_ASK_DRUG, ["吃什么药", "用什么药", "吃啥药", "能不能吃", "能吃什么", "用药", "药物", "药品", "推荐药", "吃什么"]),
@@ -544,7 +553,7 @@ class MedicalQA:
         }
 
     # ---------- 5. 答案生成 ----------
-    def answer(self, question: str, debug: bool = False) -> dict:
+    def answer(self, question: str, debug: bool = False, session_id: str = "") -> dict:
         t0 = time.time()
         text = self.preprocess(question)
         text, alias_hits = synonyms.normalize(text)
@@ -552,6 +561,15 @@ class MedicalQA:
         entity = self.ner(text)
         t2 = time.time()
         intent = self.classify(text, entity["text"])
+        # 追问继承：本轮没识别到实体、意图属于可答范围、且问句带追问线索时，沿用上一轮实体
+        inherited = ""
+        if session_id and not entity["text"] and intent["intent"] in schema.SUPPORTED_INTENTS:
+            inherited = self._inherited_entity(text, session_id)
+            if inherited:
+                prev = self._session_last(session_id)
+                entity = {"text": inherited, "type": prev.get("entity_type") or schema.LABEL_DISEASE,
+                          "id": "", "confidence": 0.95, "source": "session"}
+                intent = self.classify(text, entity["text"])
         t3 = time.time()
 
         facts, rows, cypher, canonical, paths = [], [], "", entity["text"], []
@@ -639,6 +657,11 @@ class MedicalQA:
             }
         if alias_hits:
             response["evidence"]["aliases"] = alias_hits
+        if session_id:
+            response["session_id"] = session_id
+            response["turn"] = self._save_turn(session_id, response)
+            if inherited:
+                response["inherited_entity"] = inherited
         self._log(response)
         return response
 
@@ -708,6 +731,49 @@ class MedicalQA:
             self.mongo[config.MONGO_DB]["qa_logs"].insert_one(doc)
         except Exception as exc:
             logger.warning("qa log failed: %s", exc)
+
+    # ---------- 6. 上下文记忆 ----------
+    def _session_last(self, session_id: str) -> dict:
+        """取该会话最近一轮的记录，用于追问时继承实体。"""
+        try:
+            return self.mongo[config.MONGO_DB]["chat_sessions"].find_one(
+                {"session_id": session_id}, sort=[("turn", -1)]) or {}
+        except Exception as exc:
+            logger.warning("session read failed: %s", exc)
+            return {}
+
+    def _inherited_entity(self, text: str, session_id: str) -> str:
+        """只有「纯追问」问句才继承上一轮实体；带陌生实词的一律不猜。"""
+        rest = text
+        for word in FOLLOW_UP_FILLER:
+            rest = rest.replace(word, "")
+        for _, words in INTENT_KEYWORDS:
+            for word in words:
+                rest = rest.replace(word, "")
+        if len(rest) > 4:
+            return ""
+        return self._session_last(session_id).get("entity", "")
+
+    def _save_turn(self, session_id: str, response: dict) -> int:
+        """记录当前轮次，并只保留最近 SESSION_KEEP 轮。"""
+        coll = self.mongo[config.MONGO_DB]["chat_sessions"]
+        try:
+            turn = coll.count_documents({"session_id": session_id}) + 1
+            coll.insert_one({
+                "session_id": session_id, "turn": turn,
+                "question": response.get("question", ""),
+                "entity": response.get("entity", ""),
+                "entity_type": response.get("entity_type", ""),
+                "intent": response.get("intent", ""),
+                "status": response.get("status", ""),
+                "answer": (response.get("answer") or "")[:300],
+                "time": datetime.now().isoformat(timespec="seconds"),
+            })
+            coll.delete_many({"session_id": session_id, "turn": {"$lte": turn - SESSION_KEEP}})
+            return turn
+        except Exception as exc:
+            logger.warning("session write failed: %s", exc)
+            return 0
 
     def health(self) -> dict:
         mongo_ok = neo4j_ok = False

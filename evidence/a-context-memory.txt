@@ -1,0 +1,53 @@
+﻿=== 方案 A 上下文记忆用例（会话标识 / 历史记忆 / 上下文检索）===
+采集时间: 2026-12-11 23:30:21
+代码版本: HEAD 待提交（src/qa_service.py 新增会话记忆、src/GUI.py /ask 支持 session_id）
+调用方式: POST /ask，session_id 缺省由服务端生成并随响应返回
+
+--- 用例 ---
+轮1 ok 风热感冒 session= fbbfe3233c8e turn= 1
+轮2 ok 风热感冒 turn= 2 继承= 风热感冒
+  答: 针对「风热感冒」，通常需要做的检查有：C反应蛋白、尿常规、脉搏、血常规。以上信息仅供参考，不能替代专业医生的诊断与治疗。
+轮3 empty entity= '' turn= 3 继承= None
+  答: 抱歉，未识别到疾病实体，暂时无法给出结论。请使用具体疾病名称提问，例如「风热感冒吃什么药」。
+无会话 ok 风热感冒 session= 'd13f5840d284' 继承= None
+
+--- MongoDB chat_sessions 落库结果（同一会话，最近 5 轮上限）---
+[
+ {
+  "_id": "6b1c170c470af5cadbac1de0",
+  "session_id": "fbbfe3233c8e",
+  "turn": 1,
+  "question": "风热感冒吃什么药",
+  "entity": "风热感冒",
+  "entity_type": "Disease",
+  "intent": "ask_drug",
+  "status": "ok",
+  "answer": "关于「风热感冒」，知识图谱中记录的常用药物有：复方感冒灵颗粒、板蓝根颗粒、桑菊感冒片、牛磺酸颗粒、维C银翘片、维C银翘胶囊、银翘解毒片、阿司匹林片、阿司匹林肠溶片、阿司匹林肠溶胶囊。以上信息仅供参考，不能替代专业医生的诊断与治疗。",
+  "time": "2026-12-11T23:30:20"
+ },
+ {
+  "_id": "6b1c170c470af5cadbac1de2",
+  "session_id": "fbbfe3233c8e",
+  "turn": 2,
+  "question": "那要做哪些检查",
+  "entity": "风热感冒",
+  "entity_type": "Disease",
+  "intent": "ask_check",
+  "status": "ok",
+  "answer": "针对「风热感冒」，通常需要做的检查有：C反应蛋白、尿常规、脉搏、血常规。以上信息仅供参考，不能替代专业医生的诊断与治疗。",
+  "time": "2026-12-11T23:30:20"
+ },
+ {
+  "_id": "6b1c170c470af5cadbac1de4",
+  "session_id": "fbbfe3233c8e",
+  "turn": 3,
+  "question": "那量子纠缠怎么影响股票",
+  "entity": "",
+  "entity_type": "UNKNOWN",
+  "intent": "ask_prevent",
+  "status": "empty",
+  "answer": "抱歉，未识别到疾病实体，暂时无法给出结论。请使用具体疾病名称提问，例如「风热感冒吃什么药」。",
+  "time": "2026-12-11T23:30:20"
+ }
+]
+

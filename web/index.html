@@ -150,6 +150,8 @@
 
 <script>
 const STATUS_TEXT = {ok:"正常回答", empty:"未查询到（不编造）", clarify:"请求补充信息", safety:"高风险·建议就医", unsupported:"待扩展问句", error:"服务异常"};
+// 会话标识：首轮由服务端生成并回传，之后同一标签页的追问都带上它
+let SESSION_ID = sessionStorage.getItem("medqa_sid") || "";
 
 async function j(url, opt){ const r = await fetch(url, opt); return await r.json(); }
 function esc(s){ return String(s ?? "").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
@@ -160,7 +162,8 @@ async function ask(text){
   document.getElementById("q").value = q;
   document.getElementById("answer").innerHTML = '<span class="muted">查询中…</span>';
   try{
-    const d = await j("/ask", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({question:q})});
+    const d = await j("/ask", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({question:q, session_id:SESSION_ID || null})});
+    if(d.session_id){ SESSION_ID = d.session_id; sessionStorage.setItem("medqa_sid", SESSION_ID); }
     const st = d.status || "error";
     document.getElementById("answer").innerHTML =
       `<span class="status s-${esc(st)}">${esc(STATUS_TEXT[st] || st)}</span><div>${esc(d.answer)}</div>`;
@@ -168,7 +171,8 @@ async function ask(text){
       <div>实体<b>${esc(d.entity || "-")} (${esc(d.entity_type || "-")})</b></div>
       <div>意图<b>${esc(d.intent)} · ${esc(d.intent_cn)}</b></div>
       <div>NER 置信度<b>${d.confidence?.ner ?? "-"}</b></div>
-      <div>意图置信度<b>${d.confidence?.intent ?? "-"}</b></div>`;
+      <div>意图置信度<b>${d.confidence?.intent ?? "-"}</b></div>
+      <div>会话<b>${esc(d.session_id || "-")} · 第 ${d.turn ?? "-"} 轮${d.inherited_entity ? " · 继承「"+esc(d.inherited_entity)+"」" : ""}</b></div>`;
     document.getElementById("evidence").innerHTML = `
       <div style="margin-bottom:8px">Cypher：<code>${esc(d.evidence?.cypher || "（未执行）")}</code></div>
       <div style="margin-bottom:8px">图路径：${(d.evidence?.paths || []).map(p=>`<code>${esc(p)}</code>`).join(" ") || "—"}</div>
