@@ -1,0 +1,16 @@
+﻿=== 方案 B Qdrant collection 配置快照（B2-1 / B2-2）===
+采集时间: 2026-12-11 23:22:17
+来源: GET http://localhost:6333/collections/medqa_chunks，原始响应见 b-qdrant-collection.json
+
+collection 名: medqa_chunks
+向量维度: 1024 维
+距离度量: Cosine
+点数量: 36010
+段数量: 8
+状态: green
+
+判读:
+- 维度 1024 与 Qwen3-Embedding-0.6B 输出一致，距离度量为 Cosine，符合 B2-1（1024 / COSINE 建库）
+- 点数量 36010 与 /health 的 qdrant.points、verify 的 V2 三处互证
+- query 带 Instruct: 前缀、doc 不带，见 verify VB3 与 rag/embed.py（B2-2）
+- 实体过滤 + 空结果自动降级，见 verify VB4：命中实体走图谱 Cypher（path=高血压 · [推荐药物]），错误实体降级且不空返回（B2-3）
