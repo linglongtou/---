@@ -174,6 +174,9 @@ def citation_coverage_ok(answer: str, n: int) -> bool:
             continue
         if any(k in s for k in ("仅供参考", "遵医嘱", "及时就医", "专业诊断")):
             continue
+        # 引导句（「……如下：」「包括：」）只承上启下、不含事实，不要求带引用
+        if s.endswith(("：", ":", "如下", "包括")):
+            continue
         if not re.search(r"\[\d+\]", s):
             return False
     return True

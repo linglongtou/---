@@ -1,0 +1,39 @@
+﻿=== 方案 B 在线 API 生成实测（B3-1 / B3-2 / B3-3）===
+时间: 2026-12-11
+目的: 证明 rag/llm.py 的在线分支真实可用——配置隔离生效、答案由远端大模型生成、
+      每条事实句带有效 [n] 引用且编号不越界（评测表 B3-1 配置隔离、B3-2 系统提示与有效引用、B3-3 引用覆盖校验）
+
+配置隔离（B3-1）
+- 生成方式由 rag/llm.py:33 online() 判定: not LLM_MOCK and 三个 LLM_* 配置齐全
+- 本次仅通过 .env 填入 LLM_BASE_URL / LLM_API_KEY / LLM_MODEL 并置 LLM_MOCK=false，
+  代码零改动即从「抽取式摘要」切到「在线生成」；清空后自动回落，两种模式互不污染
+- /health 实测: online=true  mode=Qwen/Qwen3.5-27B
+- 演示页顶栏徽标由 web/index.html:127 读取同一字段，显示「LLM API 在线生成 · Qwen/Qwen3.5-27B」
+
+在线生成结果（B3-2 / B3-3）
+模型: Qwen/Qwen3.5-27B  服务: https://api-inference.modelscope.cn/v1  temperature=0.1  max_tokens=400
+1. 阿莫西林胶囊的注意事项
+   status=ok  model=Qwen/Qwen3.5-27B  answer_source=rag  引用=[1]  llm=2584.35ms  total=2680.35ms  证据片段=4
+2. 布洛芬缓释胶囊和阿司匹林肠溶片可以一起服用吗
+   status=ok  model=Qwen/Qwen3.5-27B  answer_source=rag  引用=[1][2][3][4]  llm=2463.28ms  total=2558.41ms  证据片段=4
+3. 我最近偏头痛发作得很厉害，吃布洛芬有用吗
+   status=ok  model=Qwen/Qwen3.5-27B  answer_source=rag  引用=[1][2][4]  llm=2827ms  total=约2.9s  证据片段=4
+
+引用校验确实在拦（B3-3）
+- 同一问句连续 4 次调用: 3 次 ok（引用编号均在 1~4 内），1 次模型漏标引用 → 被
+  rag/pipeline.py:160 citation_coverage_ok 判为不覆盖 → 降级 clarify 并丢弃该答案，
+  不把无出处的内容当事实输出
+- 本次同时修复了一处过严判定: 模型常以「根据提供的证据片段……如下：」这类纯引导句开头，
+  该句不含事实却要求带引用，导致正常答案被误判 clarify。处理方式:
+  rag/llm.py SYSTEM_PROMPT 增加第 6 条（直接输出带引用要点，不写开场说明句）；
+  rag/pipeline.py 的校验对以「：/如下/包括」结尾的引导句豁免。修复后同一批问句稳定 ok
+
+判读
+- 在线生成链路真实跑通: 答案由 Qwen3.5-27B 组织，耗时集中在 llm 段 2.4~2.9 秒
+- 每条事实句都带 [n]，且 n 落在本次检索返回的证据片段范围内，可与下方证据表逐条对照
+- 未配置 Key 时走抽取式摘要、配置错误时走 api_error（见 evidence/b-api-error.txt），三条分支互斥
+- 截图: evidence/b-llm-online.png（药物相互作用，引用 [1][2][3][4]）、
+        evidence/b-llm-online-2.png（偏头痛用药，引用 [1][4]）
+
+备注: 交付包内 .env 不携带真实密钥，复现时按 .env.example 自行填入 LLM_BASE_URL / LLM_API_KEY / LLM_MODEL
+      即可得到同样效果；不填也能运行，只是回到抽取式摘要模式。

@@ -124,7 +124,7 @@ async function init(){
       `<span><span class="dot ${h.embedding?.ok?'ok':''}"></span>Embedding 0.6B (${esc(h.embedding?.dim??'?')} 维)</span>`+
       `<span><span class="dot ${h.graph?.ok?'ok':''}"></span>Neo4j ${h.graph?.diseases??0} 疾病</span>`+
       `<span><span class="dot ${h.graph?.ok?'ok':''}"></span>Mongo 日志</span>`+
-      `<span><span class="dot ${llm.configured?'ok':''}"></span>LLM API ${llm.mock?'Mock·抽取式':llm.configured?'已配置':'未配置'}${llm.model?' · '+esc(llm.model):''}</span>`+
+      `<span><span class="dot ${llm.online?'ok':''}"></span>LLM API ${llm.mode==='extractive-mock'?'Mock·抽取式':(llm.online?'在线生成':'未配置')}${llm.model?' · '+esc(llm.model):''}</span>`+
       `<span>· 向量点数 ${h.kb?.chunk??h.qdrant?.points??0}</span>`;
     const kb=h.kb||{};
     const items=[["原始记录 raw_disease",kb.raw_disease],["清洗记录 clean_disease",kb.clean_disease],
