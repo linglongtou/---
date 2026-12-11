@@ -1,16 +1,19 @@
-验证时间 2026-12-11 14:52:49
+﻿=== 方案 B 全量验证（23 项）===
+执行时间: 2026-12-11 21:02:10
+执行方式: 宿主机 .venv 内 python verify.py（S1 需要调用 docker compose config，故不在容器内跑）
+代码版本: 合并远端 scheme-b 后重建镜像，HEAD 5c3f838
 
 PASS S1 Compose 语法
 PASS S2 Python 可编译
 PASS S3 必需文件齐备  包内必需文件与模块引用全部解析
 PASS S4 数据条数下限  P5 drug_labels.jsonl:20885 条（下限 1500）；P5 brand_map.json:58 条（下限 50）；P5 疾病结构化数据_症状药物检查.jsonl:8807 条（下限 8000）；P6 挂载目录:
-PASS V1 五容器健康  medqa-api Up 56 seconds (healthy) | medqa-backup Up About a minute | medqa-qdrant Up About a minute (healthy) | medqa-rag-mongo Up About a minute (healthy) | medqa-rag-neo4j Up About a minute (healthy) | 
+PASS V1 五容器健康  medqa-api Up About a minute (healthy) | medqa-backup Up About a minute | medqa-qdrant Up 22 minutes (healthy) | medqa-rag-mongo Up 22 minutes (healthy) | medqa-rag-neo4j Up 22 minutes (healthy) | 
 PASS V2 组件连通  qdrant=36010 graph=52918 embed=1024 mode=extractive-mock
 PASS V3 一键启动免手工  up.sh / up.ps1 均自动生成 .env，模型由 up 脚本自动下载
 PASS V4 全量验证  本输出即 verify 日志，S1–S4 / V1–V8 / VB1–VB12 逐项对应打分表
 SKIP V5 跨平台一致  当前环境仅有 Windows，macOS 未验证（如实标注，不计失败）
 PASS V7 演示可达  桌面页=True 移动壳=True 演示用例=6
-PASS V8 证据留痕  evidence 文件 24 个
+PASS V8 证据留痕  evidence 文件 30 个
 PASS VB1 本地 0.6B 模型  Qwen3-Embedding-0.6B-ONNX dim=1024（无生成模型）
 PASS VB2 批量入库幂等  同步前后块数 36010 → 36010
 PASS VB3 查询与文档编码前缀  query 前缀=True doc 前缀=False
@@ -24,5 +27,4 @@ PASS VB10 状态与引用契约  status=ok timings 五段=True evidence 四字�
 PASS VB11 安全与脱敏  答案与证据未回显完整手机号
 PASS VB12 数据链路幂等  总块数=36010 chunk_id 由内容哈希生成，支持 /admin/kb/reindex
 PASS V6 复现性 down→up  down→up 后点数 36010 与重启前一致
-
 全部通过（23 项）
