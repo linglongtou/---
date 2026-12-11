@@ -1,0 +1,36 @@
+﻿=== up.ps1 一次成功 ===
+执行时间: 2026-12-11 17:28:06
+环境: Windows 11 家庭版 + Windows PowerShell 5.1
+说明: 原生平台实跑；修过一处缺陷——docker CLI 把 WARNING 写入 stderr，在 ErrorActionPreference=Stop 下会被当成 NativeCommandError 中断脚本，现已用 Invoke-Docker 包住并只看退出码。
+
+ Container medqa_kg-mongo-1  Running
+ Container medqa_kg-neo4j-1  Running
+ Container medqa_kg-backup-1  Running
+ Container medqa_kg-api-1  Running
+ Container medqa_kg-mongo-1  Waiting
+ Container medqa_kg-neo4j-1  Waiting
+ Container medqa_kg-neo4j-1  Waiting
+ Container medqa_kg-mongo-1  Waiting
+ Container medqa_kg-neo4j-1  Healthy
+ Container medqa_kg-mongo-1  Healthy
+ Container medqa_kg-mongo-1  Healthy
+ Container medqa_kg-neo4j-1  Healthy
+ Container medqa_kg-neo4j-1  Waiting
+ Container medqa_kg-api-1  Waiting
+ Container medqa_kg-backup-1  Waiting
+ Container medqa_kg-mongo-1  Waiting
+ Container medqa_kg-neo4j-1  Healthy
+ Container medqa_kg-mongo-1  Healthy
+ Container medqa_kg-backup-1  Healthy
+ Container medqa_kg-api-1  Healthy
+NAME                STATUS                   PORTS
+medqa_kg-api-1      Up 4 minutes (healthy)   0.0.0.0:8000->8000/tcp
+medqa_kg-backup-1   Up 2 hours               8000/tcp
+medqa_kg-mongo-1    Up 3 hours (healthy)     0.0.0.0:27017->27017/tcp
+medqa_kg-neo4j-1    Up 3 hours (healthy)     0.0.0.0:7474->7474/tcp, 7473/tcp, 0.0.0.0:7687->7687/tcp
+
+演示页:      http://localhost:8000
+Neo4j:       http://localhost:7474
+局域网访问:  http://172.30.240.1:8000
+
+exit_code=0

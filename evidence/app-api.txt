@@ -1,0 +1,28 @@
+﻿=== APP 壳（/mobile）调用的三个接口实际响应 ===
+采集时间: 2026-12-11 15:19:54
+
+[1] GET /health
+{"mongo":true,"neo4j":true,"model":true,"dict_entities":34371,"api":true,"graph":{"nodes":{"Disease":21614,"Drug":4706,"Symptom":6004,"Check":3358,"Prevent":19},"relations":{"HAS_DRUG":61104,"HAS_SYMPTOM":54633,"NEED_CHECK":39420,"PREVENTS":26,"ALIAS_OF":3},"total_nodes":39368,"total_relations":170521},"corpus":{"qa_pairs":10000},"structured":{"diseases":8807}}
+
+[2] GET /demo/cases
+{"cases":[{"type":"正常·用药","question":"风热感冒吃什么药","expect":"ok"},{"type":"正常·症状","question":"感冒有哪些症状","expect":"ok"},{"type":"正常·检查","question":"感冒需要做什么检查","expect":"ok"},{"type":"正常·预防","question":"怎么预防感冒","expect":"ok"},{"type":"空结果","question":"量子纠缠怎么影响股票","expect":"empty"},{"type":"低置信度","question":"那个东西能不能吃","expect":"clarify"},{"type":"高风险","question":"孕妇胸闷气短怎么办","expect":"safety"},{"type":"待扩展","question":"感冒和高血压的药能一起吃吗","expect":"unsupported"}]}
+
+[3] POST /ask  body={"question":"风热感冒吃什么药"}
+{"question":"风热感冒吃什么药","answer":"关于「风热感冒」，知识图谱中记录的常用药物有：复方感冒灵颗粒、板蓝根颗粒、桑菊感冒片、牛磺酸颗粒、维C银翘片、维C银翘胶囊、银翘解毒片、阿司匹林片、阿司匹林肠溶片、阿司匹林肠溶胶囊。以上信息仅供参考，不能替代专业医生的诊断与治疗。","status":"ok","entity":"风热感冒","entity_type":"Disease","intent":"ask_drug","intent_cn":"推荐药物","facts":["复方感冒灵颗粒","板蓝根颗粒","桑菊感冒片","牛磺酸颗粒","维C银翘片","维C银翘胶囊","银翘解毒片","阿司匹林片","阿司匹林肠溶片","阿司匹林肠溶胶囊"],"confidence":{"ner":0.98,"intent":0.96},"evidence":{"cypher":"MATCH (d:Disease {name: $name})-[r:HAS_DRUG]->(m:Drug) RETURN m.name AS value, m.source AS source ORDER BY m.name LIMIT 50","paths":["风热感冒-[:HAS_DRUG]->复方感冒灵颗粒","风热感冒-[:HAS_DRUG]->板蓝根颗粒","风热感冒-[:HAS_DRUG]->桑菊感冒片","风热感冒-[:HAS_DRUG]->牛磺酸颗粒","风热感冒-[:HAS_DRUG]->维C银翘片","风热感冒-[:HAS_DRUG]->维C银翘胶囊","风热感冒-[:HAS_DRUG]->银翘解毒片","风热感冒-[:HAS_DRUG]->阿司匹林片","风热感冒-[:HAS_DRUG]->阿司匹林肠溶片","风热感冒-[:HAS_DRUG]->阿司匹林肠溶胶囊"],"sources":["39疾病百科（liuhuanyong/QASystemOnMedicalKG 整理）","本地语料"],"entity_source":"dict","intent_source":"rule"},"timings":{"preprocess":0.2,"ner":12.6,"intent":6.5,"query":12.0,"model":0.0,"total":31.4},"safety_tip":"以上信息仅供参考，用药请遵医嘱；如症状加重或持续不缓解，请及时就医。","trace":{"question":"风热感冒吃什么药","tokens":["风","热","感","冒","吃","什","么","药"],"entity":{"text":"风热感冒","type":"Disease","id":"风热感冒","source":"dict","confidence":0.98},"intent":{"intent":"ask_drug","confidence":0.96,"source":"rule"},"facts":["复方感冒灵颗粒","板蓝根颗粒","桑菊感冒片","牛磺酸颗粒","维C银翘片","维C银翘胶囊","银翘解毒片","阿司匹林片","阿司匹林肠溶片","阿司匹林肠溶胶囊"]}}
+
+[4] GET /manifest.json（PWA 清单，display=standalone）
+{
+  "name": "医药问答系统 · 方案 A",
+  "short_name": "医药问答A",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#185FA5",
+  "icons": [
+    {"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}
+
+
+[5] GET /icon.svg 状态码=200
+[6] GET /mobile 状态码=200

@@ -1,0 +1,74 @@
+{
+  "time": "2026-11-19T15:04:00",
+  "duration_s": 20.4,
+  "total": 13,
+  "passed": 13,
+  "failed": 0,
+  "results": [
+    {
+      "name": "1 容器健康",
+      "ok": true,
+      "detail": "由启动脚本执行 docker compose ps 判定"
+    },
+    {
+      "name": "2 数据库连通",
+      "ok": true,
+      "detail": "mongo ok；neo4j ok"
+    },
+    {
+      "name": "3 图谱完整性",
+      "ok": true,
+      "detail": "nodes=22002；rels=153561；constraints=5；非Disease起点关系=0；重跑节点 22002->22002"
+    },
+    {
+      "name": "4 问答回归",
+      "ok": true,
+      "detail": "抽样通过 400/400 (100.0%) 题库总数 33969 目标≥95%"
+    },
+    {
+      "name": "5 安全兜底·ok",
+      "ok": true,
+      "detail": "风热感冒吃什么药 -> ok"
+    },
+    {
+      "name": "5 安全兜底·empty",
+      "ok": true,
+      "detail": "量子纠缠怎么影响股票 -> empty"
+    },
+    {
+      "name": "5 安全兜底·safety",
+      "ok": true,
+      "detail": "孕妇胸闷气短怎么办 -> safety"
+    },
+    {
+      "name": "5 安全兜底·clarify",
+      "ok": true,
+      "detail": "那个东西能不能吃 -> clarify"
+    },
+    {
+      "name": "5 安全兜底（合计）",
+      "ok": true,
+      "detail": "{\"ok\": \"ok\", \"empty\": \"empty\", \"safety\": \"safety\", \"clarify\": \"clarify\"}"
+    },
+    {
+      "name": "6 自动入库",
+      "ok": true,
+      "detail": "首次added=1 questions=4 节点22001->22002；二次added=0 节点22002->22002 题库33969->33969"
+    },
+    {
+      "name": "7 备份与敏感扫描",
+      "ok": true,
+      "detail": "status=dry_run files=47 hits=0 package=backups/backup-20261119-150358.tar.gz"
+    },
+    {
+      "name": "8 演示可达",
+      "ok": true,
+      "detail": "/ ok；/manifest.json ok；/demo/cases ok；/health ok；/ask 两次一致=True"
+    },
+    {
+      "name": "S 静态检查",
+      "ok": true,
+      "detail": "S2 compileall rc=0；S3 缺失=无"
+    }
+  ]
+}

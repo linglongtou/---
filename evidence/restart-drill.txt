@@ -1,0 +1,46 @@
+﻿=== 方案 A：down → up 演练 ===
+演练时间: 2026-12-11 17:59:35
+截图方式：Edge DevTools Protocol（普通无头截图对导航失败页不产图，CDP 可拿到浏览器真实错误页）
+主机: HYW14 / Microsoft Windows 11 家庭版
+
+--- 1. 演练前容器状态 ---
+api|running|healthy
+backup|running|
+mongo|running|healthy
+neo4j|running|healthy
+{"mongo":true,"neo4j":true,"model":true,"dict_entities":34371,"api":true,"graph":{"nodes":{"Disease":21614,"Drug":4706,"Symptom":6004,"Check":3358,"Prevent":19},"relations":{"HAS_DRUG":61104,"HAS_SYMPTOM":54633,"NEED_CHECK":39420,"PREVENTS":26,"ALIAS_OF":3},"total_nodes":39368,"total_relations":170521},"corpus":{"qa_pairs":10000},"structured":{"diseases":8807}}
+
+--- 2. docker compose stop api ---
+ Container medqa_kg-api-1  Stopping
+ Container medqa_kg-api-1  Stopped
+时间: 2026-12-11 17:59:53
+backup|running|
+mongo|running|healthy
+neo4j|running|healthy
+
+--- 3. 停止期间访问 /health 与演示页 ---
+访问失败: The operation has timed out.
+浏览器截图: evidence/restart-down.png（页面显示 ERR_CONNECTION_REFUSED）
+
+--- 4. docker compose up -d api ---
+ Container medqa_kg-mongo-1  Running
+ Container medqa_kg-neo4j-1  Running
+ Container medqa_kg-api-1  Created
+ Container medqa_kg-neo4j-1  Waiting
+ Container medqa_kg-mongo-1  Waiting
+ Container medqa_kg-mongo-1  Healthy
+ Container medqa_kg-neo4j-1  Healthy
+ Container medqa_kg-api-1  Starting
+ Container medqa_kg-api-1  Started
+恢复时间: 2026-12-11 18:00:26  api_healthy=True
+api|running|healthy
+backup|running|
+mongo|running|healthy
+neo4j|running|healthy
+
+--- 5. 恢复后访问 /health 与演示页 ---
+{"mongo":true,"neo4j":true,"model":true,"dict_entities":34371,"api":true,"graph":{"nodes":{"Disease":21614,"Drug":4706,"Symptom":6004,"Check":3358,"Prevent":19},"relations":{"HAS_DRUG":61104,"HAS_SYMPTOM":54633,"NEED_CHECK":39420,"PREVENTS":26,"ALIAS_OF":3},"total_nodes":39368,"total_relations":170521},"corpus":{"qa_pairs":10000},"structured":{"diseases":8807}}
+浏览器截图: evidence/restart-up.png
+
+--- 6. 数据持久化核对（未重新导入）---
+图谱节点=39368 关系=170521 词典实体=34371 结构化疾病=8807 问答语料=10000

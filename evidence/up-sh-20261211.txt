@@ -1,0 +1,35 @@
+﻿=== up.sh 一次成功 ===
+执行时间: 2026-12-11 17:27:22
+环境: Windows 11 家庭版 + Git Bash 5.3.15(2)-release (Cygwin x86_64)；手上没有 macOS 机器，此项仅证脚本可执行、行尾符正确、命令无误
+
+ Container medqa_kg-neo4j-1  Running
+ Container medqa_kg-mongo-1  Running
+ Container medqa_kg-backup-1  Running
+ Container medqa_kg-api-1  Running
+ Container medqa_kg-neo4j-1  Waiting
+ Container medqa_kg-mongo-1  Waiting
+ Container medqa_kg-mongo-1  Waiting
+ Container medqa_kg-neo4j-1  Waiting
+ Container medqa_kg-neo4j-1  Healthy
+ Container medqa_kg-mongo-1  Healthy
+ Container medqa_kg-mongo-1  Healthy
+ Container medqa_kg-neo4j-1  Healthy
+ Container medqa_kg-api-1  Waiting
+ Container medqa_kg-backup-1  Waiting
+ Container medqa_kg-mongo-1  Waiting
+ Container medqa_kg-neo4j-1  Waiting
+ Container medqa_kg-mongo-1  Healthy
+ Container medqa_kg-neo4j-1  Healthy
+ Container medqa_kg-api-1  Healthy
+ Container medqa_kg-backup-1  Healthy
+NAME                STATUS                   PORTS
+medqa_kg-api-1      Up 3 minutes (healthy)   0.0.0.0:8000->8000/tcp
+medqa_kg-backup-1   Up 2 hours               8000/tcp
+medqa_kg-mongo-1    Up 3 hours (healthy)     0.0.0.0:27017->27017/tcp
+medqa_kg-neo4j-1    Up 3 hours (healthy)     0.0.0.0:7474->7474/tcp, 7473/tcp, 0.0.0.0:7687->7687/tcp
+
+演示页: http://localhost:8000
+Neo4j Browser: http://localhost:7474
+
+exit_code=0
+结束时间: 2026-12-11 17:27:34
