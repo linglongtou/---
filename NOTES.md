@@ -66,12 +66,21 @@ docker compose run -d --name medqa-ingest-full api python -u tools/batch_ingest.
 docker exec -w /app medqa-api python tools/build_graph.py
 ```
 
-- 数据源：`data/structured/疾病结构化数据_症状药物检查.jsonl`（8,807 条，39 疾病百科整理，Apache-2.0）
-- 规模：8,807 Disease / 3,800 Drug / 5,997 Symptom / 3,353 Check / 28,878 Prevent，共 50,835 节点、188,996 关系
+- 数据源：`data/structured/疾病结构化数据_症状药物检查.jsonl`（8,807 条，39 疾病百科整理，Apache-2.0）+ `data/wikidata/disease_drug_wikidata.jsonl`（4,851 条疾病-药物补充关系，Wikidata，CC0）
+- 规模：9,504 Disease / 5,186 Drug / 5,997 Symptom / 3,353 Check / 28,878 Prevent，共 52,918 节点、193,847 关系
 - 关系：`HAS_DRUG` / `HAS_SYMPTOM` / `NEED_CHECK` / `PREVENTS`，`cure_way`、`cure_lasttime` 存为 Disease 属性
 - 意图：`rag/intent.py` 规则分类 11 类，其中 7 类可由图谱回答（用药/症状/检查/预防/治疗方式/治疗周期/病例摘要）
 - 路由：意图可答 + 病名在图中 → 参数化 Cypher 直接出答案（响应带 `cypher` 字段，耗时记为 `cypher`）；否则落回向量检索，响应 `answer_source=rag`
+- 口语别名：`rag/synonyms.py` 68 条（拉肚子→腹泻、嗓子疼→咽痛…），匹配前先归一，响应回 `aliases` 与 `normalized`
+- 症状两跳：问句里只有症状时走 `症状→疾病→药物`（问药）或 `症状→可能疾病`（问病例），一次带上全部候选症状，按命中症状数、药物条目数排序，答案强制附「先确诊、勿按症状自行服药」
 - 端口：Neo4j 宿主 `7476`(HTTP) / `7688`(Bolt)，与方案 A 的 `7474/7687` 错开，两方案可并行运行
+
+## 药品说明书层
+
+- 数据源：中国医药信息查询平台（dayi.org.cn）药品说明书详情页，`tools/crawl_drug_labels.py` 按 sitemap 抓取（遵守 robots，只抓 `/drug/`，不碰 `/search`），20,885 条写入 `data/drugs/drug_labels.jsonl`
+- 字段：成分 / 性状 / 适应症 / 规格 / 用法用量 / 不良反应 / 禁忌 / 注意事项 / 药物相互作用 / 药理作用 + 药品分类、处方类型、剂型、参考价格、详情页 URL
+- 用途：`/ask` 问药类问题输出药物表格（药品名称 / 生产厂家 / 规格 / 用法用量 / 来源依据 / 说明书来源）；问禁忌、用法、相互作用时走说明书直答（`answer_source=label`），不再靠向量猜
+- 限制：说明书页多不标注生产企业，表格中厂家显示「说明书未标注」；图谱药品名与说明书通用名的覆盖率约 19.5%（抽样 200，真实值）
 
 ## 核心链路
 
@@ -79,8 +88,9 @@ docker exec -w /app medqa-api python tools/build_graph.py
 离线：corpus/inbox → 解析 → 切块（文档 512 字/64 重叠，剂量与禁忌不切断；
       结构化问答一条记录一个 chunk，绝不跨题合并）→ 实体标注
     → 本地 Qwen3-Embedding-0.6B（ONNX int8，1024 维）批量编码 → Qdrant upsert（chunk_id 幂等）
-在线：问句 → 实体识别（词典最长匹配）+ 意图分类（规则）
+在线：问句 → 口语别名归一（synonyms）→ 实体识别（词典最长匹配）+ 意图分类（规则）
     → 命中图谱：参数化 Cypher 查询 Neo4j，模板作答（answer_source=graph）
+    → 只有症状：症状→疾病→药物 两跳（问药）或 症状→可能疾病（问病例）
     → 未命中：0.6B 编码（带 Instruct 前缀）→ 向量 ANN + entities 过滤（空则降级纯向量）
       → top-k 证据 → 在线 API 生成 → 引用覆盖校验 → 4 级兜底 → qa_logs
       长病例（>120 字）按句切片分别编码检索，命中按最高分合并，返回 case_chunks 段数
@@ -99,8 +109,9 @@ docker exec -w /app medqa-api python tools/build_graph.py
 | `rag/llm.py` | 在线生成、脱敏、强制引用；`LLM_MOCK=true` 时走抽取式摘要 |
 | `tools/batch_ingest.py` | 全量重建入库，统计写 `logs/ingest-result.json` |
 | `rag/pipeline.py` | 主链路：意图分类 → 图谱 Cypher 优先 → 向量兜底，五段耗时 |
-| `rag/graph.py` | Neo4j 建图与参数化 Cypher 查询，连不上时静默降级 |
+| `rag/graph.py` | Neo4j 建图（百科 + Wikidata 药物）与参数化 Cypher 查询，含症状→疾病→药物两跳，连不上时静默降级 |
 | `rag/intent.py` | 规则意图分类（11 类，7 类可走图谱） |
+| `rag/synonyms.py` | 口语别名归一（拉肚子→腹泻），只做同义替换，不做诊断推断 |
 | `rag/lexicon.py` | 疾病名词表最长匹配，用于「答案必须属于所问疾病」校验 |
 | `tools/build_graph.py` | 图谱全量重建入口 |
 | `kb/auto_add.py` | inbox 监听 / 接口 / 定时三触发，内容哈希去重 |
@@ -116,11 +127,11 @@ docker exec -w /app medqa-api python tools/build_graph.py
 | `empty` | 无命中或最高分低于 `RAG_MIN_SCORE` | 明确说明未检索到，不编造 |
 | `clarify` | 无实体命中且分数偏低，或引用校验失败 | 请求补充疾病/症状/药品 |
 | `safety` | 命中孕妇、胸闷、呼吸困难等高风险词 | 建议急诊就医 |
-| `api_error` | 在线 API 未配置 / 超时 / 异常 | 说明服务不可用，不编造 |
+| `api_error` | 在线接口超时或异常（未配置 Key 不会落到这里） | 说明服务不可用，不编造 |
 
 所有回答固定带「仅供参考 / 遵医嘱 / 及时就医」提示。
 
-`LLM_MOCK=true`（当前 `.env` 默认）时不调用外部模型，直接摘录检索片段原句并标注引用编号作答——抽取式，不生成任何新内容，用于没有 Key 时的联调与验收；配好真实 Key 后设为 `false` 即切回在线生成。
+`LLM_BASE_URL / LLM_API_KEY / LLM_MODEL` 留空时不会报错：`rag/llm.py` 的 `online()` 判定为否，`generate()` 自动降级为抽取式——只摘录检索片段原句并标注引用编号，不生成任何新内容，响应里 `model` 字段标为 `extractive-mock`。配好三个配置后自动切换在线生成，`LLM_MOCK=true` 可强制留在抽取式（联调与验收用）。
 
 ## 长文本病例切片
 

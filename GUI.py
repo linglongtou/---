@@ -7,10 +7,11 @@ from pydantic import BaseModel
 
 from backup.backup import last_status, run_backup
 from config import (COLLECTION, EMBED_BACKEND, EMBED_DIM, EMBED_MODEL_DIR,
-                    LLM_BASE_URL, LLM_MOCK, LLM_MODEL)
+                    LLM_BASE_URL, LLM_MODEL)
 from kb.auto_add import last_kb_stats, sync_once
 from rag import embed, graph, ingest, store
-from rag.llm import configured as llm_configured
+from rag import answer_view
+from rag.llm import mode_label, online
 from rag.pipeline import rag_answer
 
 
@@ -81,14 +82,19 @@ def icon512():
 def health():
     info = store.collection_info()
     embedding = check_embedding()
+    try:
+        kb = answer_view.kb_stats()
+    except Exception as exc:
+        kb = {"error": f"{type(exc).__name__}: {exc}"}
     return {
         "service": "medqa-rag",
         "qdrant": {"ok": info["exists"], "collection": COLLECTION,
                    "size": info["size"], "distance": info["distance"], "points": info["points"]},
         "embedding": embedding,
         "graph": check_graph(),
+        "kb": kb,
         "llm_api": {"base_url": LLM_BASE_URL, "model": LLM_MODEL,
-                    "configured": llm_configured(), "mock": LLM_MOCK},
+                    "online": online(), "mode": mode_label()},
     }
 
 

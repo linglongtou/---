@@ -56,6 +56,11 @@ def sync_once(inbox: Path = INBOX_DIR) -> dict:
     else:
         stats = ingest.ingest_paths([p for p, _ in changed])
         stats["changed_files"] = len(changed)
+        # 药品说明书不在 corpus 目录，单独增量入库，保证一次同步覆盖三类语料
+        labels = ingest.ingest_labels()
+        for key in ("chunks", "added", "skipped", "embed_ms"):
+            stats[key] = round(stats.get(key, 0) + labels.get(key, 0), 2)
+        stats["total_chunks"] = store.count_points()
 
     stats["elapsed_ms"] = round((time.perf_counter() - t0) * 1000, 2)
     stats["synced_at"] = datetime.now().isoformat(timespec="seconds")

@@ -29,8 +29,19 @@ def redact(text: str) -> str:
     return text
 
 
+def online() -> bool:
+    """在线生成是否可用：三个配置齐全且未强制 mock。"""
+    return not LLM_MOCK and bool(LLM_BASE_URL and LLM_API_KEY and LLM_MODEL)
+
+
 def configured() -> bool:
-    return LLM_MOCK or bool(LLM_BASE_URL and LLM_API_KEY and LLM_MODEL)
+    """能否作答：在线生成可用，或降级为抽取式摘要。"""
+    return True
+
+
+def mode_label() -> str:
+    """返回实际使用的生成方式，避免把抽取式答案标成在线模型。"""
+    return LLM_MODEL if online() else "extractive-mock"
 
 
 def _sentences(text: str) -> list[str]:
@@ -77,7 +88,8 @@ def mock_generate(question: str, hits: list) -> str:
 
 
 def generate(question: str, hits: list) -> str:
-    if LLM_MOCK:
+    # 没配在线模型时直接走抽取式，不让验收机落到「服务不可用」
+    if not online():
         return mock_generate(question, hits)
     blocks = "\n".join(
         f"[{i + 1}] {h.payload.get('source', '')} / {h.payload.get('section', '')}\n{h.payload.get('text', '')}"

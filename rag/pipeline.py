@@ -4,12 +4,15 @@ import logging
 import re
 import time
 
-from config import (LLM_MOCK, LLM_MODEL, LOG_DIR, RAG_CLARIFY_SCORE, RAG_MIN_SCORE,
+from config import (LOG_DIR, RAG_CLARIFY_SCORE, RAG_MIN_SCORE,
                     RAG_TOP_K, RAG_TOP_N)
 from rag import embed, graph, lexicon, store
+from rag import answer_view
+from rag import drugs
 from rag import intent as intent_mod
+from rag import synonyms
 from rag.ingest import ENTITIES
-from rag.llm import configured, generate, redact
+from rag.llm import generate, mode_label, redact
 
 logger = logging.getLogger("rag.pipeline")
 if not logger.handlers:
@@ -103,13 +106,15 @@ class Timer:
 
 def result(answer: str, status: str, timings: dict, question: str = "",
            entities: list | None = None, evidence: list | None = None, chunks: int = 0,
-           intent_info: dict | None = None, source: str = "rag", cypher: str = "") -> dict:
+           intent_info: dict | None = None, source: str = "rag", cypher: str = "",
+           aliases: list | None = None, normalized: str = "",
+           sections: list | None = None, table: list | None = None, path: str = "") -> dict:
     data = {
         "status": status,
         "answer": answer,
         "question": question,
         "entity": entities or [],
-        "model": "mock-extractive" if LLM_MOCK else LLM_MODEL,
+        "model": mode_label(),
         "evidence": evidence or [],
         "timings": timings,
         "safety_notice": SAFETY_NOTE,
@@ -120,8 +125,18 @@ def result(answer: str, status: str, timings: dict, question: str = "",
         data["intent_cn"] = intent_info.get("intent_cn")
     if cypher:
         data["cypher"] = cypher
+    if aliases:
+        data["aliases"] = aliases
+    if normalized and normalized != question:
+        data["normalized"] = normalized
     if chunks > 1:
         data["case_chunks"] = chunks
+    if sections:
+        data["answer_sections"] = sections
+    if table:
+        data["evidence_table"] = table
+    if path:
+        data["path"] = path
     return data
 
 
@@ -165,7 +180,7 @@ def citation_coverage_ok(answer: str, n: int) -> bool:
 
 
 def answer_by_graph(question: str, disease: str, intent_info: dict, timer: Timer,
-                    entities: list[str]) -> dict | None:
+                    entities: list[str], aliases: list[dict], normalized: str) -> dict | None:
     """图谱优先：意图可答 + 病名在图中 → 参数化 Cypher 直接出答案；否则返回 None 交给向量链路。"""
     if not intent_info.get("graph") or not disease:
         return None
@@ -180,15 +195,19 @@ def answer_by_graph(question: str, disease: str, intent_info: dict, timer: Timer
             if not name:
                 return None
             data = graph.ask(name, intent_info["intent"])
+            sections, table, extra_evidence = [], [], []
             if intent_info["intent"] == intent_mod.INTENT_ASK_CASE:
                 row = data["rows"][0] if data["rows"] else {}
                 parts = []
                 if row.get("desc"):
-                    parts.append(f"疾病概述：{row['desc']}")
+                    parts.append(f"疾病概述：{row['desc'][:110]}")
                 for key, label in (("symptoms", "典型症状"), ("drugs", "常用药物"),
                                    ("checks", "建议检查"), ("prevents", "预防要点")):
                     values = [v for v in row.get(key) or [] if v]
                     if values:
+                        # 预防条目是整段长文本，只留前 2 条，否则答案会被撑到上千字
+                        if key == "prevents":
+                            values = values[:2]
                         parts.append(f"{label}：{'、'.join(values[:12])}")
                 if not parts:
                     return None
@@ -197,8 +216,31 @@ def answer_by_graph(question: str, disease: str, intent_info: dict, timer: Timer
                 values = data["values"][:20]
                 if not values:
                     return None
-                answer = GRAPH_TEMPLATES[intent_info["intent"]].format(
-                    e=name, v="、".join(values))
+                if intent_info["intent"] == intent_mod.INTENT_ASK_DRUG:
+                    # 图谱清单会漏药（偏头痛没收录布洛芬）：用说明书适应症再补几条
+                    extra = [d for d in drugs.indicated_by(name) if d not in values]
+                    if extra:
+                        values = values + extra
+                    # 药物类问题出表格：能查到说明书的补规格/用法/来源，查不到的只提一句
+                    sections, label_rows, missing = answer_view.drug_sections(values[:15])
+                    if label_rows:
+                        extra_evidence = answer_view.label_evidence(label_rows)
+                        table = answer_view.evidence_table(extra_evidence, label_rows)
+                        names = "、".join(r["name"] for r in label_rows[:8])
+                        answer = (f"「{name}」的常用药物按公开说明书整理如下（[编号] 对应下方证据片段）："
+                                  f"{names} 等。具体规格与用法见表格，用药前请阅读说明书或咨询医师。")
+                        if missing:
+                            answer += (f"\n注：图谱另收录 {len(missing)} 种药物"
+                                       f"（{'、'.join(missing[:5])}）暂无公开说明书，未列入表格。")
+                        if extra:
+                            answer += (f"\n补充：以下药品说明书适应症明确包含「{name}」，"
+                                       f"图谱未收录，已按说明书补入：{'、'.join(extra[:4])}。")
+                    else:
+                        answer = GRAPH_TEMPLATES[intent_info["intent"]].format(
+                            e=name, v="、".join(values))
+                else:
+                    answer = GRAPH_TEMPLATES[intent_info["intent"]].format(
+                        e=name, v="、".join(values))
                 section, text = intent_info["intent_cn"], "、".join(values)
             cypher = data["cypher"]
     except Exception as exc:
@@ -209,38 +251,208 @@ def answer_by_graph(question: str, disease: str, intent_info: dict, timer: Timer
     timer.fill_zero(("embed", "search", "llm", "verify"))
     answer = f"{answer}\n\n{SAFETY_NOTE}"
     timings = timer.dump()
-    evidence = [{"source": "Neo4j 图谱", "section": section, "doc_id": f"graph://{name}",
-                 "score": 1.0, "text": text[:300]}]
+    if extra_evidence:
+        evidence = extra_evidence
+    else:
+        evidence = [{"n": 1, "title": name, "paragraph": section, "source": "Neo4j 图谱",
+                     "section": section, "doc_id": f"graph://{name}", "score": 1.0,
+                     "text": text[:300], "source_type": "知识图谱",
+                     "publisher": "Neo4j 知识图谱", "url": "", "published": "—",
+                     "keywords": [name]}]
+    path = f"{name} · [{intent_info.get('intent_cn', '')}] > 图谱 Cypher"
+    if not table:
+        table = answer_view.table_generic(evidence)
     store.log_qa({"question": redact(question), "status": "ok", "route": "graph",
                   "timings": timings, "entities": entities, "answer": redact(answer)})
     return result(answer, "ok", timings, question, entities, evidence,
-                  intent_info=intent_info, source="graph", cypher=cypher)
+                  intent_info=intent_info, source="graph", cypher=cypher,
+                  aliases=aliases, normalized=normalized,
+                  sections=sections, table=table, path=path)
+
+
+LABEL_HINTS = {
+    "禁忌": "禁忌", "禁用": "禁忌", "慎用": "注意事项", "副作用": "不良反应",
+    "不良反应": "不良反应", "相互作用": "药物相互作用", "一起吃": "药物相互作用",
+    "同服": "药物相互作用", "配伍": "药物相互作用", "用法": "用法用量",
+    "用量": "用法用量", "怎么吃": "用法用量", "规格": "规格", "成分": "成分",
+}
+
+
+def answer_by_label(question: str, normalized: str, entities: list[str], intent_info: dict,
+                    timer: Timer, aliases: list[dict]) -> dict | None:
+    """药品说明书直答：问句点名药品且问禁忌/用法/相互作用时，直接用说明书原文作答。
+
+    比向量检索更准：说明书是结构化字段，不会把别的药的内容混进来。
+    """
+    wanted = [sec for kw, sec in LABEL_HINTS.items() if kw in normalized]
+    if not wanted:
+        return None
+    items = drugs.matched([e for e in entities if e])[:3]
+    if not items:
+        return None
+
+    wanted = list(dict.fromkeys(wanted))[:2]
+    lines = []
+    for item in items:
+        parts = []
+        for sec in wanted:
+            value = {
+                "禁忌": item["contra"],
+                "注意事项": item["caution"],
+                "不良反应": item["adverse"],
+                "药物相互作用": item["interaction"],
+                "用法用量": item["usage"],
+                "规格": item["spec"],
+                "成分": item["component"],
+            }.get(sec, "")
+            if value:
+                parts.append(f"{sec}：{value[:200]}")
+        if not parts:
+            parts.append(f"适应症：{item['indication'][:160]}")
+        lines.append(f"「{item['name']}」（摘自公开说明书）\n" + "\n".join(f"· {p}" for p in parts))
+    if not lines:
+        return None
+    answer = "\n\n".join(lines) + f"\n\n{SAFETY_NOTE}"
+
+    timer.fill_zero(("embed", "search", "llm", "verify"))
+    timings = timer.dump()
+    evidence = answer_view.label_evidence(items)
+    path = f"{'、'.join(i['name'] for i in items)} · [{intent_info.get('intent_cn') or '说明书查询'}] > 说明书原文"
+    store.log_qa({"question": redact(question), "status": "ok", "route": "label",
+                  "timings": timings, "entities": entities, "answer": redact(answer)})
+    return result(answer, "ok", timings, question, entities, evidence,
+                  intent_info=intent_info, source="label", path=path,
+                  aliases=aliases, normalized=normalized,
+                  table=answer_view.evidence_table(evidence, items))
+
+
+def answer_by_symptom(question: str, normalized: str, entities: list[str], intent_info: dict,
+                      timer: Timer, aliases: list[dict]) -> dict | None:
+    """症状兜底：问药走 症状→疾病→药物 两跳，问病例走 症状→可能疾病。
+
+    病名能直接命中图谱时轮不到这里（answer_by_graph 已作答）；到了这里说明问句里只有症状。
+    """
+    intent = intent_info.get("intent")
+    if intent not in (intent_mod.INTENT_ASK_DRUG, intent_mod.INTENT_ASK_CASE,
+                      intent_mod.INTENT_ASK_POSSIBLE_DISEASE):
+        return None
+    candidates = [e for e in entities if e]
+    if not candidates:
+        # 口语症状未必在 78 条实体词典里（小腿抽筋 → 抽筋），直接从图谱症状名里捞
+        try:
+            candidates = [s for s in graph.symptoms() if s in normalized][:3]
+        except Exception:
+            candidates = []
+    if not candidates:
+        return None
+    try:
+        with timer.step("cypher"):
+            # 一次带上问句里全部候选词：词典里混着药品/检查名，图谱查不到自然为空
+            data = (graph.symptom_drug(candidates) if intent == intent_mod.INTENT_ASK_DRUG
+                    else graph.symptom_disease(candidates))
+    except Exception as exc:
+        logger.warning("symptom_skip %s", exc)
+        return None
+    if not data["rows"]:
+        return None
+
+    symptom = "、".join(data["rows"][0].get("matched") or candidates)
+    sections, table, extra_evidence = [], [], []
+    if intent == intent_mod.INTENT_ASK_DRUG:
+        lines = [f"「{symptom}」是症状，不能直接对应到某一种药。"
+                 "以下疾病可能以它为主要表现（按命中症状数与相关药物条目数排序）："]
+        for row in data["rows"]:
+            lines.append(f"· {row['disease']}：{'、'.join(row['drugs'])} 等")
+        lines.append("同一症状可能对应多种疾病，用药方向差异很大；请先就诊明确诊断，不要自行按症状服药。")
+        section = "症状问药（症状→疾病→药物）"
+        text = "；".join(f"{r['disease']}：{'、'.join(r['drugs'])}" for r in data["rows"])
+        # 症状问药也给结构化表格：按候选疾病分组，组内是该病药物的说明书条目
+        sections, label_rows, missing = answer_view.drug_sections_by_disease(data["rows"][:5])
+        if label_rows:
+            extra_evidence = answer_view.label_evidence(label_rows)
+            table = answer_view.evidence_table(extra_evidence, label_rows)
+            lines.append("下表按候选疾病列出说明书可查到的药物，编号对应证据片段。")
+            if missing:
+                lines.append(f"注：另有 {len(missing)} 种药物暂无公开说明书，未列入表格。")
+    else:
+        names = [row["disease"] for row in data["rows"]]
+        lines = []
+        # 「头痛」这类词既是症状也是疾病，先说清这层关系，再列可能疾病，避免答成纯症状
+        try:
+            self_disease = next((c for c in candidates if graph.exists(c)), "")
+        except Exception:
+            self_disease = ""
+        if self_disease and intent == intent_mod.INTENT_ASK_POSSIBLE_DISEASE:
+            lines.append(f"「{self_disease}」本身也是一种疾病，并非只是其他疾病的症状表现。")
+        lines += [f"「{symptom}」也可能见于以下疾病：{'、'.join(names)}。",
+                  "同一症状可由多种疾病引起，请就医明确诊断后再决定处理方式。"]
+        section = "症状相关疾病"
+        text = "、".join(names)
+    answer = "\n".join(lines) + f"\n\n{SAFETY_NOTE}"
+
+    timer.fill_zero(("embed", "search", "llm", "verify"))
+    timings = timer.dump()
+    if extra_evidence:
+        evidence = extra_evidence
+    else:
+        evidence = [{"n": 1, "title": symptom, "paragraph": section, "source": "Neo4j 图谱",
+                     "section": section, "doc_id": f"graph://symptom/{symptom}", "score": 1.0,
+                     "text": text[:300], "source_type": "知识图谱",
+                     "publisher": "Neo4j 知识图谱", "url": "", "published": "—",
+                     "keywords": candidates[:6]}]
+    path = f"{symptom} · [{intent_info.get('intent_cn', '')}] > 症状两跳 Cypher"
+    if not table:
+        table = answer_view.table_generic(evidence)
+    store.log_qa({"question": redact(question), "status": "ok", "route": "symptom",
+                  "timings": timings, "entities": entities, "answer": redact(answer)})
+    return result(answer, "ok", timings, question, entities, evidence,
+                  intent_info=intent_info, source="graph", cypher=data["cypher"],
+                  aliases=aliases, normalized=normalized, path=path,
+                  sections=sections, table=table)
 
 
 def rag_answer(question: str) -> dict:
     question = (question or "").strip()
     timer = Timer()
     if not question:
-        return result(FALLBACKS["clarify"], "clarify", timer.dump(), question)
+        return result(FALLBACKS["clarify"], "clarify", timer.dump(), question,
+                      table=answer_view.table_status("clarify", FALLBACKS["clarify"]))
+
+    # 口语别名归一：「拉肚子」→「腹泻」，后续实体/疾病/意图匹配都用归一后的文本
+    normalized, aliases = synonyms.normalize(question)
 
     # 高风险问句先兜底：不检索、不生成，避免把「半瓶安眠药」答成药物起效时间
-    if high_risk(question):
+    if high_risk(normalized):
         logger.info("safety q=%s", question)
         store.log_qa({"question": redact(question), "status": "safety", "timings": timer.dump()})
-        return result(FALLBACKS["safety"], "safety", timer.dump(), question)
+        return result(FALLBACKS["safety"], "safety", timer.dump(), question,
+                      aliases=aliases, normalized=normalized,
+                      table=answer_view.table_status("safety", FALLBACKS["safety"]))
 
     # 长病例切片：病例叙述通常远超单句，按句切段分别编码检索，再按相似度合并去重
-    case_chunks = split_case(question) if len(question) > CASE_SPLIT_THRESHOLD else [question]
-    entities = match_entities(question)
-    disease = lexicon.match(question)
-    intent_info = intent_mod.classify(question, disease or (entities[0] if entities else ""))
+    case_chunks = split_case(normalized) if len(normalized) > CASE_SPLIT_THRESHOLD else [normalized]
+    entities = match_entities(normalized)
+    disease = lexicon.match(normalized)
+    intent_info = intent_mod.classify(normalized, disease or (entities[0] if entities else ""))
 
     def reply(answer, status, evidence=None, chunks=0):
-        return result(answer, status, timer.dump(), question, entities, evidence, chunks, intent_info)
+        # 兜底/拦截也带一张状态表，页面不会出现「有回答但没有提炼表」
+        table = (answer_view.table_generic(evidence) if status == "ok" and evidence
+                 else answer_view.table_status(status, answer))
+        return result(answer, status, timer.dump(), question, entities, evidence, chunks,
+                      intent_info, aliases=aliases, normalized=normalized, table=table)
 
-    graph_hit = answer_by_graph(question, disease, intent_info, timer, entities)
+    graph_hit = answer_by_graph(question, disease, intent_info, timer, entities, aliases, normalized)
     if graph_hit:
         return graph_hit
+
+    label_hit = answer_by_label(question, normalized, entities, intent_info, timer, aliases)
+    if label_hit:
+        return label_hit
+
+    symptom_hit = answer_by_symptom(question, normalized, entities, intent_info, timer, aliases)
+    if symptom_hit:
+        return symptom_hit
 
     try:
         with timer.step("embed"):
@@ -285,15 +497,10 @@ def rag_answer(question: str) -> dict:
                       "timings": timer.dump(), "entities": entities})
         return reply(FALLBACKS["clarify"], "clarify")
 
-    if not configured():
-        logger.error("llm_not_configured")
-        store.log_qa({"question": redact(question), "status": "api_error", "score": top_score,
-                      "timings": timer.dump(), "entities": entities})
-        return reply(FALLBACKS["api_error"], "api_error")
-
     top = hits[:RAG_TOP_N]
     try:
         with timer.step("llm"):
+            # 未配置在线模型时 generate 内部自动降级为抽取式，不返回「服务不可用」
             answer = generate(question, top)
     except Exception as exc:
         logger.error("llm_api %s", exc)
@@ -307,16 +514,7 @@ def rag_answer(question: str) -> dict:
     with timer.step("verify"):
         citation_ok = citation_coverage_ok(answer, len(top))
 
-    evidence = [
-        {
-            "source": h.payload.get("source", ""),
-            "section": h.payload.get("section", ""),
-            "doc_id": h.payload.get("doc_id", ""),
-            "score": round(float(h.score), 3),
-            "text": h.payload.get("text", ""),
-        }
-        for h in top
-    ]
+    evidence = answer_view.enrich_evidence(top)
     if not citation_ok:
         logger.info("clarify_by_citation q=%s", question)
         store.log_qa({"question": redact(question), "status": "clarify", "score": top_score,
@@ -329,4 +527,7 @@ def rag_answer(question: str) -> dict:
                   "degraded": degraded,
                   "evidence": [{"source": e["source"], "section": e["section"], "score": e["score"]}
                                for e in evidence]})
-    return result(answer, "ok", timings, question, entities, evidence, len(case_chunks), intent_info)
+    anchor = disease or "、".join(entities) or "检索"
+    path = f"{anchor} · [{intent_info.get('intent_cn', '')}] > 向量召回证据片段"
+    return result(answer, "ok", timings, question, entities, evidence, len(case_chunks),
+                  intent_info, path=path, table=answer_view.table_generic(evidence))

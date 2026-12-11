@@ -20,3 +20,6 @@ qdrant_storage/
 mongo_data/
 .venv/
 .pytest_cache/
+
+# 77 MB 说明书原始数据不进仓库，见提交包 data/drugs 与 docs 说明
+data/drugs/

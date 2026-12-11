@@ -1,5 +1,5 @@
 // 最小 Service Worker：仅缓存应用壳，保证「添加到主屏幕」后断网也能打开界面
-const SHELL = "medqa-shell-v1";
+const SHELL = "medqa-shell-v2";
 const ASSETS = ["/", "/app", "/manifest.json", "/icon.png"];
 
 self.addEventListener("install", (e) => {

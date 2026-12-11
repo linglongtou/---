@@ -89,6 +89,9 @@ services:
       OLLAMA_BASE_URL: http://ollama:11434/v1
       EMBED_BACKEND: ${EMBED_BACKEND:-local}
       EMBED_MODEL_DIR: /app/models/Qwen3-Embedding-0.6B-ONNX
+      # 本机 16 核，向量化是纯 CPU 瓶颈，默认放开到 12 线程（原 8 线程约 2 条/秒）
+      EMBED_THREADS: ${EMBED_THREADS:-12}
+      EMBED_BATCH: ${EMBED_BATCH:-64}
       QDRANT_URL: http://qdrant:6333
       MONGO_URI: mongodb://medical:medical_dev_pwd@mongo:27017/medical?authSource=admin
       NEO4J_URI: bolt://neo4j:7687
@@ -130,6 +133,7 @@ services:
       MONGO_URI: mongodb://medical:medical_dev_pwd@mongo:27017/medical?authSource=admin
     volumes:
       - ./data:/app/data
+      - ./models:/app/models:ro
       - ./resource:/app/resource
       - ./logs:/app/logs
       - ./backups:/app/backups

@@ -7,8 +7,8 @@ from pathlib import Path
 
 from bs4 import BeautifulSoup
 
-from config import CORPUS_DIR, DICT_PATH
-from rag import embed, store
+from config import BASE_DIR, CORPUS_DIR, DICT_PATH
+from rag import drugs, embed, store
 
 SUPPORTED = {".md", ".txt", ".html", ".htm", ".pdf", ".csv", ".jsonl"}
 UPSERT_CHUNK = 256  # 每批编码 256 条并立即写库，兼顾进度可见与中断续跑
@@ -180,26 +180,31 @@ def ingest_paths(paths: list[Path]) -> dict:
                 stats["skipped"] += 1
             else:
                 fresh.append(c)
-    if fresh:
-        t0 = time.perf_counter()
-        # 分批编码 + 分批写库：既能打印真实进度，也让中途中断只丢最后一批，不必整轮重跑
-        total, done = len(fresh), 0
-        for start in range(0, total, UPSERT_CHUNK):
-            batch = fresh[start:start + UPSERT_CHUNK]
-            vectors = embed.encode_docs([c["text"] for c in batch])
-            for c, v in zip(batch, vectors):
-                c["dense"] = v
-            store.upsert_chunks(batch)
-            done += len(batch)
-            elapsed = time.perf_counter() - t0
-            rate = done / elapsed if elapsed else 0.0
-            eta = (total - done) / rate if rate else 0.0
-            print(f"[ingest] {done}/{total} chunks  {rate:.2f}/s  "
-                  f"elapsed={elapsed:.0f}s  eta={eta:.0f}s", flush=True)
-        stats["embed_ms"] = round((time.perf_counter() - t0) * 1000, 2)
-        stats["added"] = total
+    _flush(fresh, stats)
     stats["total_chunks"] = store.count_points()
     return stats
+
+
+def _flush(fresh: list[dict], stats: dict) -> None:
+    """分批编码 + 分批写库：既能打印真实进度，也让中途中断只丢最后一批。"""
+    if not fresh:
+        return
+    t0 = time.perf_counter()
+    total, done = len(fresh), 0
+    for start in range(0, total, UPSERT_CHUNK):
+        batch = fresh[start:start + UPSERT_CHUNK]
+        vectors = embed.encode_docs([c["text"] for c in batch])
+        for c, v in zip(batch, vectors):
+            c["dense"] = v
+        store.upsert_chunks(batch)
+        done += len(batch)
+        elapsed = time.perf_counter() - t0
+        rate = done / elapsed if elapsed else 0.0
+        eta = (total - done) / rate if rate else 0.0
+        print(f"[ingest] {done}/{total} chunks  {rate:.2f}/s  "
+              f"elapsed={elapsed:.0f}s  eta={eta:.0f}s", flush=True)
+    stats["embed_ms"] = round((time.perf_counter() - t0) * 1000, 2)
+    stats["added"] = total
 
 
 def iter_corpus_files(corpus: Path = CORPUS_DIR) -> list[Path]:
@@ -210,7 +215,70 @@ def iter_corpus_files(corpus: Path = CORPUS_DIR) -> list[Path]:
 
 
 def ingest_corpus(corpus: Path = CORPUS_DIR) -> dict:
-    return ingest_paths(iter_corpus_files(corpus))
+    stats = ingest_paths(iter_corpus_files(corpus))
+    labels = ingest_labels()
+    for key in ("scanned", "chunks", "added", "skipped", "embed_ms"):
+        stats[key] = round(stats.get(key, 0) + labels.get(key, 0), 2)
+    stats["total_chunks"] = store.count_points()
+    return stats
+
+
+LABEL_PATH = BASE_DIR / "data" / "drugs" / "drug_labels.jsonl"
+LABEL_SOURCE = "药品说明书（中国医药信息查询平台）"
+
+
+def iter_label_chunks(limit: int = 0) -> list[dict]:
+    """说明书一行一条记录 → 一个 chunk（药名做稳定 chunk_id，重复抓取不会翻倍）。"""
+    if not Path(LABEL_PATH).exists():
+        return []
+    chunks: list[dict] = []
+    seen: set[str] = set()
+    with open(LABEL_PATH, encoding="utf-8", errors="ignore") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            name = (row.get("name") or "").strip()
+            if not name or name in seen:
+                continue
+            seen.add(name)
+            texts = [t for t in drugs.label_texts(row) if len(t) >= drugs.LABEL_MIN_CHARS]
+            for idx, text in enumerate(texts):
+                chunks.append({
+                    "chunk_id": int(hashlib.sha256(
+                        f"drug::{name}::{idx}".encode("utf-8")).hexdigest()[:16], 16),
+                    "doc_id": f"drug::{name}",
+                    "source": LABEL_SOURCE,
+                    "section": (row.get("dosage_form") or row.get("category") or "说明书")[:40],
+                    "published": "",
+                    "evidence_level": "说明书",
+                    "text": text,
+                    "entities": [e for e in ENTITIES if e in text],
+                })
+            if limit and len(chunks) >= limit:
+                break
+    return chunks
+
+
+def ingest_labels(limit: int = 0) -> dict:
+    """说明书增量入库：已存在的 chunk_id 跳过，可反复调用。"""
+    stats = {"scanned": 1, "chunks": 0, "added": 0, "skipped": 0, "embed_ms": 0.0}
+    chunks = iter_label_chunks(limit)
+    known = store.existing_ids()
+    fresh = []
+    for c in chunks:
+        if c["chunk_id"] in known:
+            stats["skipped"] += 1
+        else:
+            fresh.append(c)
+    stats["chunks"] = len(chunks)
+    _flush(fresh, stats)
+    stats["total_chunks"] = store.count_points()
+    return stats
 
 
 def reindex() -> dict:

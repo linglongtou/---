@@ -33,6 +33,11 @@ input{flex:1;min-width:0;padding:10px;border:1px solid #d0d7de;border-radius:10p
 .track{flex:1;height:6px;background:#eef1f4;border-radius:3px;overflow:hidden}
 .fill{height:100%;background:#1D9E75}
 .title{font-size:12px;color:#57606a;margin:0 0 8px}
+table{border-collapse:collapse;width:100%;font-size:11px}
+th,td{border-bottom:1px solid #eef1f4;padding:5px 6px;text-align:left;vertical-align:top}
+th{background:#f7f9f8;color:#57606a;font-weight:500;white-space:nowrap}
+td.num{color:#0F6E56;font-weight:600;white-space:nowrap}
+.sec-title{font-size:12px;color:#0F6E56;margin:10px 0 4px;font-weight:600}
 </style>
 </head>
 <body>
@@ -47,6 +52,7 @@ input{flex:1;min-width:0;padding:10px;border:1px solid #d0d7de;border-radius:10p
     <div class="bar"><input id="q" placeholder="输入疾病 / 症状 / 药品" value="高血压吃什么药？"><button class="send" onclick="ask()">发送</button></div>
   </div>
   <div class="card"><p class="title">回答</p><div id="answer" style="color:#57606a">等待提问…</div></div>
+  <div class="card" id="tableCard" style="display:none"><p class="title">证据提炼表</p><div id="etable" style="overflow:auto"></div></div>
   <div class="card"><p class="title">证据与耗时</p><div id="evidence" style="font-size:12px;color:#57606a">—</div><div id="timings"></div></div>
 </main>
 <script>
@@ -58,7 +64,7 @@ async function init(){
     $("#health").innerHTML=
       `<span>${dot(h.qdrant.ok)}Qdrant ${h.qdrant.points} 点</span>`+
       `<span>${dot(h.embedding.ok)}Embedding 0.6B</span>`+
-      `<span>${dot(h.llm_api.configured)}LLM ${h.llm_api.mock?'Mock':(h.llm_api.configured?'已配置':'未配置')}</span>`;
+      `<span>${dot(!!h.llm_api.mode)}LLM ${h.llm_api.mode==='extractive-mock'?'抽取式':(h.llm_api.online?'在线':'未配置')}</span>`;
   }catch(e){ $("#health").innerHTML="<span>服务不可用</span>"; }
   try{
     const cs=await (await fetch("/demo/cases")).json();
@@ -67,11 +73,33 @@ async function init(){
   if(new URLSearchParams(location.search).get("q")==="1") ask();
 }
 function quick(q){ $("#q").value=q; ask(); }
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// 药物表：与桌面版同一份 answer_sections 数据结构
+function sections(secs){
+  return (secs||[]).map(sec=>{
+    const rows=(sec.rows||[]).map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.maker)}</td>
+      <td>${esc(r.spec)}</td><td>${esc(r.usage)}</td>
+      <td class="num">${(r.refs||[]).map(n=>`[${n}]`).join(" ")||"—"}</td></tr>`).join("");
+    return `<div class="sec-title">${esc(sec.title)}</div><div style="overflow:auto"><table>
+      <thead><tr><th>药品</th><th>生产厂家</th><th>规格</th><th>用法用量</th><th>引用</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>`;
+  }).join("");
+}
 async function ask(){
   const q=$("#q").value.trim(); if(!q)return;
   $("#answer").textContent="处理中…"; $("#evidence").textContent="—"; $("#timings").innerHTML="";
+  $("#tableCard").style.display="none";
   const r=await (await fetch("/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:q})})).json();
-  $("#answer").innerHTML=`<span class="tag">${r.status||"ok"}</span><div class="answer">${r.answer||""}</div>`;
+  $("#answer").innerHTML=`<span class="tag">${esc(r.status||"ok")}</span><div class="answer">${esc(r.answer||"")}</div>`+
+    sections(r.answer_sections);
+  const tb=r.evidence_table;
+  if(tb&&tb.rows&&tb.rows.length){
+    $("#tableCard").style.display="block";
+    const head=(tb.columns||[]).map(c=>`<th>${esc(c)}</th>`).join("");
+    const body=tb.rows.map(row=>`<tr>${(row||[]).map((cell,i)=>
+      `<td class="${i===0?"num":""}">${esc(cell)}</td>`).join("")}</tr>`).join("");
+    $("#etable").innerHTML=`<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+  }
   $("#evidence").innerHTML=(r.evidence||[]).map((e,i)=>
     `<div class="ev">[${i+1}] ${e.source} / ${e.section} · score ${e.score}</div>`).join("")||"无证据（命中兜底）";
   const t=r.timings||{},total=t.total||1;

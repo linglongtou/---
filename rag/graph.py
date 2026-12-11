@@ -1,6 +1,7 @@
 """图谱层：把结构化疾病数据建成 Neo4j 图，并回答由意图驱动的参数化 Cypher 查询。"""
 import json
 import logging
+from pathlib import Path
 
 from neo4j import GraphDatabase
 
@@ -113,16 +114,52 @@ FOREACH (s IN row.prevent |
 """
 
 
+WIKIDATA_CYPHER = """
+UNWIND $rows AS row
+MERGE (d:Disease {name: row.disease})
+MERGE (g:Drug {name: row.drug}) ON CREATE SET g.source = 'Wikidata'
+MERGE (d)-[:HAS_DRUG]->(g)
+"""
+
+
+def load_wikidata_drugs(path=None) -> list[dict]:
+    """读取 Wikidata 疾病-药物关系；文件缺失时返回空表，不影响百科主数据建图。"""
+    file = Path(path or config.WIKIDATA_FILE)
+    if not file.exists():
+        logger.warning("wikidata file missing: %s", file)
+        return []
+    rows = []
+    with file.open(encoding="utf-8", errors="ignore") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                item = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            disease, drug = _text(item.get("disease")), _text(item.get("drug"))
+            if disease and drug:
+                rows.append({"disease": disease, "drug": drug})
+    return rows
+
+
 def build(path=None, batch: int = 500) -> dict:
     """批量 UNWIND 建图，MERGE 保证重跑不翻倍。"""
     rows = load_rows(path)
+    extra = load_wikidata_drugs()
     with driver().session() as session:
         session.run("CREATE INDEX disease_name IF NOT EXISTS FOR (d:Disease) ON (d.name)")
+        # 症状问药是反向查询，Symptom 无索引时每次全量扫关系
+        session.run("CREATE INDEX symptom_name IF NOT EXISTS FOR (s:Symptom) ON (s.name)")
+        session.run("CREATE INDEX drug_name IF NOT EXISTS FOR (g:Drug) ON (g.name)")
         for i in range(0, len(rows), batch):
             session.run(BUILD_CYPHER, rows=rows[i:i + batch])
+        for i in range(0, len(extra), batch):
+            session.run(WIKIDATA_CYPHER, rows=extra[i:i + batch])
     stats = graph_stats()
     logger.info("graph built: %s", stats)
-    return {"rows": len(rows), **stats}
+    return {"rows": len(rows), "wikidata_rows": len(extra), **stats}
 
 
 def graph_stats() -> dict:
@@ -141,6 +178,79 @@ def exists(name: str) -> bool:
     with driver().session() as session:
         row = session.run("MATCH (d:Disease {name: $name}) RETURN d.name AS name LIMIT 1", name=name).single()
     return bool(row)
+
+
+_VOCAB: list[str] = []
+
+
+def vocabulary() -> list[str]:
+    """图谱里的疾病 / 症状 / 药品名（懒加载，进程内缓存）。
+
+    只用图谱已有的名字，不做任何同义扩展；图谱不可用时返回空表。
+    """
+    global _VOCAB
+    if _VOCAB:
+        return _VOCAB
+    try:
+        with driver().session() as session:
+            rows = session.run(
+                "MATCH (n) WHERE n:Disease OR n:Symptom OR n:Drug "
+                "RETURN n.name AS name").data()
+        _VOCAB = [r["name"] for r in rows if r["name"]]
+        logger.info("graph vocabulary: %s names", len(_VOCAB))
+    except Exception as exc:
+        logger.warning("graph vocabulary failed: %s", exc)
+        _VOCAB = []
+    return _VOCAB
+
+
+_SYMPTOMS: list[str] = []
+
+
+def symptoms() -> list[str]:
+    """症状节点名，按长度降序，用于从口语问句里捞症状候选（如「小腿抽筋」→ 抽筋）。"""
+    global _SYMPTOMS
+    if _SYMPTOMS:
+        return _SYMPTOMS
+    try:
+        with driver().session() as session:
+            rows = session.run("MATCH (s:Symptom) RETURN s.name AS name").data()
+        _SYMPTOMS = sorted({r["name"] for r in rows if r["name"]}, key=len, reverse=True)
+        logger.info("graph symptoms: %s", len(_SYMPTOMS))
+    except Exception as exc:
+        logger.warning("graph symptoms failed: %s", exc)
+        _SYMPTOMS = []
+    return _SYMPTOMS
+
+
+def symptom_drug(names: list[str]) -> dict:
+    """症状本身没有直接药物：走 症状→疾病→药物 两跳。
+
+    问句里可能同时出现多个症状（胸闷+气短），按「命中的症状个数」优先排序，
+    避免把只沾一个症状的罕见病排到前面；再按药物条目数排序。
+    """
+    cypher = (
+        "MATCH (d:Disease)-[:HAS_SYMPTOM]->(s:Symptom) WHERE s.name IN $names "
+        "WITH d, count(DISTINCT s) AS hits, collect(DISTINCT s.name) AS matched "
+        "MATCH (d)-[:HAS_DRUG]->(g:Drug) WHERE size(g.name) >= 2 "
+        "WITH d, hits, matched, count(g) AS n, collect(g.name)[0..3] AS drugs "
+        "RETURN d.name AS disease, hits, matched, n, drugs ORDER BY hits DESC, n DESC LIMIT 5"
+    )
+    with driver().session() as session:
+        rows = session.run(cypher, names=names).data()
+    return {"rows": rows, "cypher": cypher}
+
+
+def symptom_disease(names: list[str]) -> dict:
+    """症状 → 可能疾病：反向遍历 Symptom<-HAS_SYMPTOM-Disease，同样优先命中症状多的疾病。"""
+    cypher = (
+        "MATCH (s:Symptom)<-[:HAS_SYMPTOM]-(d:Disease) WHERE s.name IN $names "
+        "WITH d, count(DISTINCT s) AS hits, collect(DISTINCT s.name) AS matched "
+        "RETURN d.name AS disease, hits, matched ORDER BY hits DESC, disease LIMIT 8"
+    )
+    with driver().session() as session:
+        rows = session.run(cypher, names=names).data()
+    return {"rows": rows, "cypher": cypher}
 
 
 def ask(name: str, intent: str) -> dict:

@@ -7,11 +7,17 @@ from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
 
 from backup.backup import init_ssh, run_backup
-from config import BACKUP_CRON_HOUR, INBOX_DIR, KB_ENABLE_WATCHDOG, KB_SYNC_INTERVAL_MIN
+from config import (BACKUP_CRON_HOUR, EMBED_MODEL_DIR, INBOX_DIR, KB_ENABLE_WATCHDOG,
+                    KB_SYNC_INTERVAL_MIN)
 from kb.auto_add import sync_once
 from rag import store
 
 _sync_lock = threading.Lock()
+
+
+def model_ready() -> bool:
+    """向量模型缺失时不做增量入库，避免每分钟报一次错还拖住容器。"""
+    return (EMBED_MODEL_DIR / "onnx" / "model_int8.onnx").exists()
 
 
 def safe_sync() -> None:
@@ -42,16 +48,22 @@ def main() -> None:
     except Exception as exc:
         print(f"[startup] qdrant 未就绪: {exc}")
     init_ssh()
-    safe_sync()
+    # 缺模型/缺数据时只保留定时备份，不让同步任务把容器带崩
+    ready = model_ready()
+    if ready:
+        safe_sync()
+    else:
+        print(f"[startup] 向量模型缺失（{EMBED_MODEL_DIR}），本次跳过知识库同步，仅执行备份任务")
 
     scheduler = BackgroundScheduler(timezone="Asia/Shanghai")
     scheduler.add_job(run_backup, "cron", hour=BACKUP_CRON_HOUR, minute=0, id="backup")
-    scheduler.add_job(safe_sync, "interval", minutes=KB_SYNC_INTERVAL_MIN, id="kb_sync")
+    if ready:
+        scheduler.add_job(safe_sync, "interval", minutes=KB_SYNC_INTERVAL_MIN, id="kb_sync")
     scheduler.start()
     print(f"[backup] cron 每天 {BACKUP_CRON_HOUR}:00；kb 同步每 {KB_SYNC_INTERVAL_MIN} 分钟")
 
     observer = None
-    if KB_ENABLE_WATCHDOG:
+    if KB_ENABLE_WATCHDOG and ready and INBOX_DIR.exists():
         observer = Observer()
         observer.schedule(_InboxHandler(), str(INBOX_DIR), recursive=False)
         observer.start()

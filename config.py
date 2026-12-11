@@ -52,7 +52,8 @@ OLLAMA_BASE_URL = _env("OLLAMA_BASE_URL", "http://localhost:11434/v1")
 OLLAMA_API_KEY = _env("OLLAMA_API_KEY", "ollama")
 EMBED_MODEL = _env("EMBED_MODEL", "qwen3-embedding:0.6b")
 EMBED_BATCH = _env_int("EMBED_BATCH", 32)
-EMBED_WORKERS = _env_int("EMBED_WORKERS", 4)
+# 文档编码批次数并行：实测 2 最优（1.18x），4 反而下降（1.11x），默认保持 2
+EMBED_WORKERS = _env_int("EMBED_WORKERS", 2)
 EMBED_MAX_LEN = _env_int("EMBED_MAX_LEN", 512)
 EMBED_THREADS = _env_int("EMBED_THREADS", 0)
 EMBED_DIM = _env_int("EMBED_DIM", 1024)
@@ -68,6 +69,8 @@ NEO4J_URI = _env("NEO4J_URI", "bolt://localhost:7688")
 NEO4J_USER = _env("NEO4J_USER", "neo4j")
 NEO4J_PASSWORD = _env("NEO4J_PASSWORD", "medical_dev_pwd")
 GRAPH_FILE = _abs(_env("GRAPH_FILE", "data/structured/疾病结构化数据_症状药物检查.jsonl"))
+# Wikidata 疾病-药物补充关系（部分疾病在百科数据里只有 1-2 种药，靠这层补齐）
+WIKIDATA_FILE = _abs(_env("WIKIDATA_FILE", "data/wikidata/disease_drug_wikidata.jsonl"))
 
 # 检索与生成
 RAG_MIN_SCORE = _env_float("RAG_MIN_SCORE", 0.25)
