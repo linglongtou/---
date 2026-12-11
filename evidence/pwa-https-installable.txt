@@ -1,0 +1,19 @@
+﻿=== 方案 A 在 HTTPS + 局域网 IP 下的 PWA 可安装性 ===
+时间: 2026-12-11 21:53:32
+访问地址: https://10.118.247.61:8443  （本地 HTTPS 反向代理 -> http://127.0.0.1:8000）
+证书: 本地根 CA（MedQA Local Dev CA）签发，SAN = localhost / 127.0.0.1 / 10.118.247.61
+
+probe = {"url":"https://10.118.247.61:8443/","hasServiceWorker":true,"registrations":1,"scope":"https://10.118.247.61:8443/","controlled":true,"display":"standalone","scopeField":"/","icons":["192x192 image/png","512x512 image/png","any image/svg+xml"],"beforeInstallPromptFired":true,"standalone":false,"installable":true}
+
+判读:
+- 页面运行于 HTTPS 安全上下文，Service Worker 在 8443 端口下注册成功并接管页面
+- manifest 的 scope 随 origin 变为 https://10.118.247.61:8443/，图标 192/512 齐全
+- beforeinstallprompt 已触发（installable=true）：说明在「局域网 IP + HTTPS」这一真实手机访问形态下，浏览器判定满足添加到主屏的全部条件
+- 对比证据: 同一页面在 http://localhost:8000 下同样 installable（见 pwa-installable.txt），两者共同说明限制只来自「HTTP + 非 localhost」的不安全上下文，与代码无关
+
+手机侧操作（供实机截图）:
+1. 手机与本机连同一 WiFi，浏览器打开 http://10.118.247.61:8080/ca.crt 下载根证书
+2. Android: 设置 -> 安全 -> 加密与凭据 -> 安装证书 -> CA 证书 -> 选择已下载文件
+   iOS: 设置 -> 通用 -> VPN与设备管理 -> 安装描述文件 -> 再到「关于本机 -> 证书信任设置」开启完全信任
+3. 浏览器打开 https://10.118.247.61:8443，地址栏显示安全锁
+4. 菜单里出现「添加到主屏幕 / 安装应用」，点击后回到桌面截图
