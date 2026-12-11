@@ -1,0 +1,19 @@
+﻿=== 方案 B 知识库自动化：三种触发方式的运行证据 ===
+采集时间: 2026-12-11 20:45:33
+容器: medqa-backup（命令 python -m backup.scheduler，restart: unless-stopped）
+
+--- 1. 定时同步（APScheduler interval job）---
+Run time of job "safe_sync (trigger: interval[0:10:00], next run at: 2026-12-11 17:52:45 CST)" was missed by 0:00:01.712142
+Run time of job "safe_sync (trigger: interval[0:10:00], next run at: 2026-12-11 18:17:12 CST)" was missed by 0:00:01.198659
+
+--- 2. 目录监听（watchdog Observer）与 job 注册代码 ---
+  scheduler.add_job(run_backup, "cron", hour=BACKUP_CRON_HOUR, minute=0, id="backup")
+  scheduler.add_job(safe_sync, "interval", minutes=KB_SYNC_INTERVAL_MIN, id="kb_sync")
+  observer = Observer()
+  observer.start()
+
+--- 3. 管理接口手动触发 ---
+{"scanned":0,"chunks":17101,"added":0,"skipped":17101,"embed_ms":0.0,"total_chunks":36010,"changed_files":0,"elapsed_ms":7114.63,"synced_at":"2026-12-11T12:45:42"}
+
+--- 4. 同步后知识库统计 ---
+{'scanned': 0, 'chunks': 17101, 'added': 0, 'skipped': 17101, 'embed_ms': 0.0, 'total_chunks': 36010, 'changed_files': 0, 'elapsed_ms': 7114.63, 'synced_at': '2026-12-11T12:45:42'}

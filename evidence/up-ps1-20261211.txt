@@ -1,0 +1,39 @@
+﻿=== up.ps1 一次成功（方案 B）===
+执行时间: 2026-12-11 20:43:26
+环境: Windows 11 家庭版 + Windows PowerShell 5.1；原生平台一次成功
+
+[2/3] 启动容器并等待健康...
+ Container medqa-qdrant  Running
+ Container medqa-rag-neo4j  Running
+ Container medqa-rag-mongo  Running
+ Container medqa-backup  Running
+ Container medqa-api  Running
+ Container medqa-qdrant  Waiting
+ Container medqa-rag-neo4j  Waiting
+ Container medqa-qdrant  Healthy
+ Container medqa-rag-neo4j  Healthy
+ Container medqa-rag-neo4j  Waiting
+ Container medqa-api  Waiting
+ Container medqa-backup  Waiting
+ Container medqa-qdrant  Waiting
+ Container medqa-rag-mongo  Waiting
+ Container medqa-rag-mongo  Healthy
+ Container medqa-rag-neo4j  Healthy
+ Container medqa-api  Healthy
+ Container medqa-backup  Healthy
+ Container medqa-qdrant  Healthy
+[3/3] 检查知识库...
+NAME              STATUS
+medqa-api         Up 3 minutes (healthy)
+medqa-backup      Up 5 minutes
+medqa-qdrant      Up 5 minutes (healthy)
+medqa-rag-mongo   Up 5 minutes (healthy)
+medqa-rag-neo4j   Up 5 minutes (healthy)
+
+向量点:      36010
+演示页:      http://localhost:8001
+移动壳:      http://localhost:8001/app
+局域网访问:  http://172.30.240.1:8001
+
+exit_code=0
+结束时间: 2026-12-11 20:43:41

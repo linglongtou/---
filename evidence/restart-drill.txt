@@ -1,0 +1,50 @@
+﻿=== 方案 B：down → up 演练 ===
+演练时间: 2026-12-11 20:39:49
+截图方式：Edge DevTools Protocol（普通无头截图对导航失败页不产图，CDP 可拿到浏览器真实错误页）
+主机: HYW14 / Microsoft Windows 11 家庭版
+
+--- 1. 演练前容器状态 ---
+api|running|healthy
+backup|running|
+qdrant|running|healthy
+mongo|running|healthy
+neo4j|running|healthy
+{"service":"medqa-rag","qdrant":{"ok":true,"collection":"medqa_chunks","size":1024,"distance":"COSINE","points":36010},"embedding":{"ok":true,"backend":"local","model":"Qwen3-Embedding-0.6B-ONNX","dim":1024,"expect_dim":1024},"graph":{"ok":true,"nodes":52918,"diseases":9504,"relations":193847,"labels":{"Prevent":28878,"Disease":9504,"Symptom":5997,"Drug":5186,"Check":3353}},"kb":{"raw_disease":20885,"clean_disease":16482,"chunk":36010,"drug_kinds":20885,"disease_kinds":9504,"keyword_coverage":97.5},"llm_api":{"base_url":"","model":"","online":false,"mode":"extractive-mock"}}
+
+--- 2. docker compose stop api ---
+ Container medqa-api  Stopping
+ Container medqa-api  Stopped
+时间: 2026-12-11 20:39:59
+backup|running|
+qdrant|running|healthy
+mongo|running|healthy
+neo4j|running|healthy
+
+--- 3. 停止期间访问 /health 与演示页 ---
+访问失败: The operation has timed out.
+浏览器截图: evidence/restart-down.png（页面显示 ERR_CONNECTION_REFUSED）
+
+--- 4. docker compose up -d api ---
+ Container medqa-rag-neo4j  Running
+ Container medqa-qdrant  Running
+ Container medqa-rag-mongo  Running
+ Container medqa-api  Created
+ Container medqa-rag-neo4j  Waiting
+ Container medqa-qdrant  Waiting
+ Container medqa-qdrant  Healthy
+ Container medqa-rag-neo4j  Healthy
+ Container medqa-api  Starting
+ Container medqa-api  Started
+恢复时间: 2026-12-11 20:41:01  api_healthy=True
+api|running|healthy
+backup|running|
+qdrant|running|healthy
+mongo|running|healthy
+neo4j|running|healthy
+
+--- 5. 恢复后访问 /health 与演示页 ---
+{"service":"medqa-rag","qdrant":{"ok":true,"collection":"medqa_chunks","size":1024,"distance":"COSINE","points":36010},"embedding":{"ok":true,"backend":"local","model":"Qwen3-Embedding-0.6B-ONNX","dim":1024,"expect_dim":1024},"graph":{"ok":true,"nodes":52918,"diseases":9504,"relations":193847,"labels":{"Prevent":28878,"Disease":9504,"Symptom":5997,"Drug":5186,"Check":3353}},"kb":{"raw_disease":20885,"clean_disease":16482,"chunk":36010,"drug_kinds":20885,"disease_kinds":9504,"keyword_coverage":97.5},"llm_api":{"base_url":"","model":"","online":false,"mode":"extractive-mock"}}
+浏览器截图: evidence/restart-up.png
+
+--- 6. 数据持久化核对（未重新入库）---
+向量点=36010 图谱节点=52918 关系=193847 切块=36010 嵌入=Qwen3-Embedding-0.6B-ONNX(1024d)

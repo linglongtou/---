@@ -1,0 +1,38 @@
+﻿=== up.sh 一次成功（方案 B）===
+执行时间: 2026-12-11 20:43:07
+环境: Windows 11 家庭版 + Git Bash 5.3.15(2)-release (Cygwin x86_64)；手上没有 macOS 机器，此项仅证脚本可执行、行尾符正确、命令无误
+
+[2/3] 启动容器并等待健康...
+ Container medqa-rag-neo4j  Running
+ Container medqa-qdrant  Running
+ Container medqa-rag-mongo  Running
+ Container medqa-backup  Running
+ Container medqa-api  Running
+ Container medqa-rag-neo4j  Waiting
+ Container medqa-qdrant  Waiting
+ Container medqa-qdrant  Healthy
+ Container medqa-rag-neo4j  Healthy
+ Container medqa-rag-neo4j  Waiting
+ Container medqa-api  Waiting
+ Container medqa-backup  Waiting
+ Container medqa-qdrant  Waiting
+ Container medqa-rag-mongo  Waiting
+ Container medqa-rag-neo4j  Healthy
+ Container medqa-rag-mongo  Healthy
+ Container medqa-api  Healthy
+ Container medqa-qdrant  Healthy
+ Container medqa-backup  Healthy
+[3/3] 检查知识库...
+NAME              STATUS
+medqa-api         Up 2 minutes (healthy)
+medqa-backup      Up 4 minutes
+medqa-qdrant      Up 4 minutes (healthy)
+medqa-rag-mongo   Up 4 minutes (healthy)
+medqa-rag-neo4j   Up 4 minutes (healthy)
+
+向量点: 36010
+演示页: http://localhost:8001
+移动壳: http://localhost:8001/app
+
+exit_code=0
+结束时间: 2026-12-11 20:43:26

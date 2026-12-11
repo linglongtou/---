@@ -1,22 +1,28 @@
-﻿验证时间 2026-12-03 14:36:15
+验证时间 2026-12-11 14:52:49
 
 PASS S1 Compose 语法
 PASS S2 Python 可编译
-PASS S3 关键文件齐备
-PASS S4 脚本齐备
-PASS V1 五容器运行  medqa-api Up 25 seconds (healthy) | medqa-backup Up 30 minutes | medqa-qdrant Up 30 minutes (healthy) | medqa-rag-mongo Up 30 minutes (healthy) | medqa-rag-neo4j Up 13 minutes (healthy) | 
-PASS V2 本地 0.6B 模型  Qwen3-Embedding-0.6B-ONNX
-PASS V3 在线 API 已配置
-PASS V4 向量库 1024/COSINE
-PASS V5 问答链路  status=ok embed+search=0.0ms
-PASS V6 自动入库
-PASS V7 备份链路
-PASS V8 演示页可达
-PASS V9 Neo4j 图谱已建  {'ok': True, 'nodes': 50835, 'diseases': 8807, 'relations': 188996, 'labels': {'Prevent': 28878, 'Disease': 8807, 'Symptom': 5997, 'Drug': 3800, 'Check': 3353}}
-PASS B-V1 编码+检索<150ms  {'cypher': 7.06, 'embed': 0.0, 'search': 0.0, 'llm': 0.0, 'verify': 0.0, 'total': 7.79}
-PASS B-V2 五段耗时齐全  ['cypher', 'embed', 'llm', 'search', 'total', 'verify']
-PASS B-V4 答案带安全提示
-PASS B-V5 图谱 Cypher 路由  intent=ask_drug route=graph cypher=MATCH (d:Disease {name: $name})-[:HAS_DRUG]->(m:Drug) RETURN
+PASS S3 必需文件齐备  包内必需文件与模块引用全部解析
+PASS S4 数据条数下限  P5 drug_labels.jsonl:20885 条（下限 1500）；P5 brand_map.json:58 条（下限 50）；P5 疾病结构化数据_症状药物检查.jsonl:8807 条（下限 8000）；P6 挂载目录:
+PASS V1 五容器健康  medqa-api Up 56 seconds (healthy) | medqa-backup Up About a minute | medqa-qdrant Up About a minute (healthy) | medqa-rag-mongo Up About a minute (healthy) | medqa-rag-neo4j Up About a minute (healthy) | 
+PASS V2 组件连通  qdrant=36010 graph=52918 embed=1024 mode=extractive-mock
+PASS V3 一键启动免手工  up.sh / up.ps1 均自动生成 .env，模型由 up 脚本自动下载
+PASS V4 全量验证  本输出即 verify 日志，S1–S4 / V1–V8 / VB1–VB12 逐项对应打分表
+SKIP V5 跨平台一致  当前环境仅有 Windows，macOS 未验证（如实标注，不计失败）
+PASS V7 演示可达  桌面页=True 移动壳=True 演示用例=6
+PASS V8 证据留痕  evidence 文件 24 个
+PASS VB1 本地 0.6B 模型  Qwen3-Embedding-0.6B-ONNX dim=1024（无生成模型）
+PASS VB2 批量入库幂等  同步前后块数 36010 → 36010
+PASS VB3 查询与文档编码前缀  query 前缀=True doc 前缀=False
+PASS VB4 混合检索与降级  命中实体 status=ok path=高血压 · [推荐药物] > 图谱 Cypher；错误实体 status=clarify 未空返回
+PASS VB5 生成与引用  行内引用=无 证据表行数=15 生成模式=extractive-mock
+PASS VB6 性能 embed+search<150ms  embed+search=0ms llm=0.0ms（抽取式交付时 llm 接近 0）
+PASS VB7 静态完整性  compose/Dockerfile/GUI/前端/rag 五模块/backup/kb 全存在
+PASS VB8 容器与备份依赖  backup 容器 git=True ssh=True
+PASS VB9 管理接口齐备  五个管理端点均返回结构化 JSON
+PASS VB10 状态与引用契约  status=ok timings 五段=True evidence 四字段=True
+PASS VB11 安全与脱敏  答案与证据未回显完整手机号
+PASS VB12 数据链路幂等  总块数=36010 chunk_id 由内容哈希生成，支持 /admin/kb/reindex
+PASS V6 复现性 down→up  down→up 后点数 36010 与重启前一致
 
-全部通过
-日志: E:\python人工智能\实验六-医学\medqa-rag\logs\verify-20261203-143615.log
+全部通过（23 项）

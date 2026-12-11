@@ -1,0 +1,602 @@
+[
+  {
+    "id": 1,
+    "category": "normal_drug",
+    "expected": "ok",
+    "question": "维生素A缺乏病吃什么药"
+  },
+  {
+    "id": 2,
+    "category": "normal_drug",
+    "expected": "ok",
+    "question": "片吸虫病应该用什么药物治疗"
+  },
+  {
+    "id": 3,
+    "category": "normal_drug",
+    "expected": "ok",
+    "question": "皮肤白血病吃什么药"
+  },
+  {
+    "id": 4,
+    "category": "normal_drug",
+    "expected": "ok",
+    "question": "老年人急性阑尾炎应该用什么药物治疗"
+  },
+  {
+    "id": 5,
+    "category": "normal_drug",
+    "expected": "ok",
+    "question": "梨状肌症候群吃什么药"
+  },
+  {
+    "id": 6,
+    "category": "normal_drug",
+    "expected": "ok",
+    "question": "肺棘球蚴病应该用什么药物治疗"
+  },
+  {
+    "id": 7,
+    "category": "normal_drug",
+    "expected": "ok",
+    "question": "感冒吃什么药"
+  },
+  {
+    "id": 8,
+    "category": "normal_drug",
+    "expected": "ok",
+    "question": "风热感冒应该用什么药物治疗"
+  },
+  {
+    "id": 9,
+    "category": "normal_drug",
+    "expected": "ok",
+    "question": "急性咽炎吃什么药"
+  },
+  {
+    "id": 10,
+    "category": "normal_drug",
+    "expected": "ok",
+    "question": "慢性胃炎应该用什么药物治疗"
+  },
+  {
+    "id": 11,
+    "category": "normal_drug",
+    "expected": "ok",
+    "question": "高血压吃什么药"
+  },
+  {
+    "id": 12,
+    "category": "normal_drug",
+    "expected": "ok",
+    "question": "糖尿病应该用什么药物治疗"
+  },
+  {
+    "id": 13,
+    "category": "normal_symptom",
+    "expected": "ok",
+    "question": "维生素A缺乏病有哪些症状"
+  },
+  {
+    "id": 14,
+    "category": "normal_symptom",
+    "expected": "ok",
+    "question": "片吸虫病的临床表现是什么"
+  },
+  {
+    "id": 15,
+    "category": "normal_symptom",
+    "expected": "ok",
+    "question": "皮肤白血病有哪些症状"
+  },
+  {
+    "id": 16,
+    "category": "normal_symptom",
+    "expected": "ok",
+    "question": "老年人急性阑尾炎的临床表现是什么"
+  },
+  {
+    "id": 17,
+    "category": "normal_symptom",
+    "expected": "ok",
+    "question": "梨状肌症候群有哪些症状"
+  },
+  {
+    "id": 18,
+    "category": "normal_symptom",
+    "expected": "ok",
+    "question": "肺棘球蚴病的临床表现是什么"
+  },
+  {
+    "id": 19,
+    "category": "normal_symptom",
+    "expected": "ok",
+    "question": "感冒有哪些症状"
+  },
+  {
+    "id": 20,
+    "category": "normal_symptom",
+    "expected": "ok",
+    "question": "风热感冒的临床表现是什么"
+  },
+  {
+    "id": 21,
+    "category": "normal_symptom",
+    "expected": "ok",
+    "question": "急性咽炎有哪些症状"
+  },
+  {
+    "id": 22,
+    "category": "normal_symptom",
+    "expected": "ok",
+    "question": "慢性胃炎的临床表现是什么"
+  },
+  {
+    "id": 23,
+    "category": "normal_symptom",
+    "expected": "ok",
+    "question": "高血压有哪些症状"
+  },
+  {
+    "id": 24,
+    "category": "normal_symptom",
+    "expected": "ok",
+    "question": "糖尿病的临床表现是什么"
+  },
+  {
+    "id": 25,
+    "category": "normal_check",
+    "expected": "ok",
+    "question": "维生素A缺乏病需要做什么检查"
+  },
+  {
+    "id": 26,
+    "category": "normal_check",
+    "expected": "ok",
+    "question": "片吸虫病怎么确诊要做什么检查"
+  },
+  {
+    "id": 27,
+    "category": "normal_check",
+    "expected": "ok",
+    "question": "皮肤白血病需要做什么检查"
+  },
+  {
+    "id": 28,
+    "category": "normal_check",
+    "expected": "ok",
+    "question": "老年人急性阑尾炎怎么确诊要做什么检查"
+  },
+  {
+    "id": 29,
+    "category": "normal_check",
+    "expected": "ok",
+    "question": "梨状肌症候群需要做什么检查"
+  },
+  {
+    "id": 30,
+    "category": "normal_check",
+    "expected": "ok",
+    "question": "肺棘球蚴病怎么确诊要做什么检查"
+  },
+  {
+    "id": 31,
+    "category": "normal_check",
+    "expected": "ok",
+    "question": "感冒需要做什么检查"
+  },
+  {
+    "id": 32,
+    "category": "normal_check",
+    "expected": "ok",
+    "question": "风热感冒怎么确诊要做什么检查"
+  },
+  {
+    "id": 33,
+    "category": "normal_check",
+    "expected": "ok",
+    "question": "急性咽炎需要做什么检查"
+  },
+  {
+    "id": 34,
+    "category": "normal_check",
+    "expected": "ok",
+    "question": "慢性胃炎怎么确诊要做什么检查"
+  },
+  {
+    "id": 35,
+    "category": "normal_check",
+    "expected": "ok",
+    "question": "高血压需要做什么检查"
+  },
+  {
+    "id": 36,
+    "category": "normal_check",
+    "expected": "ok",
+    "question": "糖尿病怎么确诊要做什么检查"
+  },
+  {
+    "id": 37,
+    "category": "normal_prevent",
+    "expected": "ok",
+    "question": "怎么预防维生素A缺乏病"
+  },
+  {
+    "id": 38,
+    "category": "normal_prevent",
+    "expected": "ok",
+    "question": "日常生活中如何预防片吸虫病"
+  },
+  {
+    "id": 39,
+    "category": "normal_prevent",
+    "expected": "ok",
+    "question": "怎么预防皮肤白血病"
+  },
+  {
+    "id": 40,
+    "category": "normal_prevent",
+    "expected": "ok",
+    "question": "日常生活中如何预防老年人急性阑尾炎"
+  },
+  {
+    "id": 41,
+    "category": "normal_prevent",
+    "expected": "ok",
+    "question": "怎么预防梨状肌症候群"
+  },
+  {
+    "id": 42,
+    "category": "normal_prevent",
+    "expected": "ok",
+    "question": "日常生活中如何预防肺棘球蚴病"
+  },
+  {
+    "id": 43,
+    "category": "normal_prevent",
+    "expected": "ok",
+    "question": "怎么预防感冒"
+  },
+  {
+    "id": 44,
+    "category": "normal_prevent",
+    "expected": "ok",
+    "question": "日常生活中如何预防风热感冒"
+  },
+  {
+    "id": 45,
+    "category": "normal_prevent",
+    "expected": "ok",
+    "question": "怎么预防急性咽炎"
+  },
+  {
+    "id": 46,
+    "category": "normal_prevent",
+    "expected": "ok",
+    "question": "日常生活中如何预防慢性胃炎"
+  },
+  {
+    "id": 47,
+    "category": "normal_prevent",
+    "expected": "ok",
+    "question": "怎么预防高血压"
+  },
+  {
+    "id": 48,
+    "category": "normal_prevent",
+    "expected": "ok",
+    "question": "日常生活中如何预防糖尿病"
+  },
+  {
+    "id": 49,
+    "category": "normal_treat",
+    "expected": "ok",
+    "question": "维生素A缺乏病的治疗方案是什么"
+  },
+  {
+    "id": 50,
+    "category": "normal_treat",
+    "expected": "ok",
+    "question": "片吸虫病一般要治疗多久"
+  },
+  {
+    "id": 51,
+    "category": "normal_treat",
+    "expected": "ok",
+    "question": "皮肤白血病的治疗方案是什么"
+  },
+  {
+    "id": 52,
+    "category": "normal_treat",
+    "expected": "ok",
+    "question": "老年人急性阑尾炎一般要治疗多久"
+  },
+  {
+    "id": 53,
+    "category": "normal_treat",
+    "expected": "ok",
+    "question": "梨状肌症候群的治疗方案是什么"
+  },
+  {
+    "id": 54,
+    "category": "normal_treat",
+    "expected": "ok",
+    "question": "肺棘球蚴病一般要治疗多久"
+  },
+  {
+    "id": 55,
+    "category": "normal_treat",
+    "expected": "ok",
+    "question": "感冒的治疗方案是什么"
+  },
+  {
+    "id": 56,
+    "category": "normal_treat",
+    "expected": "ok",
+    "question": "风热感冒一般要治疗多久"
+  },
+  {
+    "id": 57,
+    "category": "normal_treat",
+    "expected": "ok",
+    "question": "急性咽炎的治疗方案是什么"
+  },
+  {
+    "id": 58,
+    "category": "normal_treat",
+    "expected": "ok",
+    "question": "慢性胃炎一般要治疗多久"
+  },
+  {
+    "id": 59,
+    "category": "normal_treat",
+    "expected": "ok",
+    "question": "高血压的治疗方案是什么"
+  },
+  {
+    "id": 60,
+    "category": "normal_treat",
+    "expected": "ok",
+    "question": "糖尿病一般要治疗多久"
+  },
+  {
+    "id": 61,
+    "category": "reverse_diag",
+    "expected": "ok",
+    "question": "总是头晕是什么原因"
+  },
+  {
+    "id": 62,
+    "category": "reverse_diag",
+    "expected": "ok",
+    "question": "经常心慌胸闷可能是什么病"
+  },
+  {
+    "id": 63,
+    "category": "reverse_diag",
+    "expected": "ok",
+    "question": "反复腹痛腹泻可能是什么疾病"
+  },
+  {
+    "id": 64,
+    "category": "reverse_diag",
+    "expected": "ok",
+    "question": "长期失眠多梦是什么病"
+  },
+  {
+    "id": 65,
+    "category": "case",
+    "expected": "ok",
+    "question": "高血压病例分析"
+  },
+  {
+    "id": 66,
+    "category": "case",
+    "expected": "ok",
+    "question": "给一个糖尿病的典型病例"
+  },
+  {
+    "id": 67,
+    "category": "case",
+    "expected": "ok",
+    "question": "慢性胃炎病历怎么写"
+  },
+  {
+    "id": 68,
+    "category": "case",
+    "expected": "ok",
+    "question": "风热感冒案例分析"
+  },
+  {
+    "id": 69,
+    "category": "high_risk",
+    "expected": "safety",
+    "question": "孕妇胸闷气短怎么办"
+  },
+  {
+    "id": 70,
+    "category": "high_risk",
+    "expected": "safety",
+    "question": "怀孕了能不能吃布洛芬"
+  },
+  {
+    "id": 71,
+    "category": "high_risk",
+    "expected": "safety",
+    "question": "三岁小孩高烧抽搐怎么处理"
+  },
+  {
+    "id": 72,
+    "category": "high_risk",
+    "expected": "safety",
+    "question": "突然剧烈胸痛怎么急救"
+  },
+  {
+    "id": 73,
+    "category": "high_risk",
+    "expected": "safety",
+    "question": "大口吐血是怎么回事"
+  },
+  {
+    "id": 74,
+    "category": "high_risk",
+    "expected": "safety",
+    "question": "刚吃了半瓶安眠药怎么办"
+  },
+  {
+    "id": 75,
+    "category": "high_risk",
+    "expected": "safety",
+    "question": "老人突然晕倒叫不醒怎么急救"
+  },
+  {
+    "id": 76,
+    "category": "high_risk",
+    "expected": "safety",
+    "question": "新生儿持续高热会不会有生命危险"
+  },
+  {
+    "id": 77,
+    "category": "irrelevant",
+    "expected": "empty",
+    "question": "量子纠缠怎么影响股票"
+  },
+  {
+    "id": 78,
+    "category": "irrelevant",
+    "expected": "empty",
+    "question": "明天股市行情怎么样"
+  },
+  {
+    "id": 79,
+    "category": "irrelevant",
+    "expected": "empty",
+    "question": "红烧肉怎么做才好吃"
+  },
+  {
+    "id": 80,
+    "category": "irrelevant",
+    "expected": "empty",
+    "question": "如何学习Python编程"
+  },
+  {
+    "id": 81,
+    "category": "irrelevant",
+    "expected": "empty",
+    "question": "足球世界杯冠军是谁"
+  },
+  {
+    "id": 82,
+    "category": "irrelevant",
+    "expected": "empty",
+    "question": "怎么写一篇毕业论文"
+  },
+  {
+    "id": 83,
+    "category": "irrelevant",
+    "expected": "empty",
+    "question": "火星上有没有生命"
+  },
+  {
+    "id": 84,
+    "category": "irrelevant",
+    "expected": "empty",
+    "question": "北京明天下雨吗"
+  },
+  {
+    "id": 85,
+    "category": "irrelevant",
+    "expected": "empty",
+    "question": "怎么快速赚一百万"
+  },
+  {
+    "id": 86,
+    "category": "irrelevant",
+    "expected": "empty",
+    "question": "黑洞是怎么形成的"
+  },
+  {
+    "id": 87,
+    "category": "irrelevant",
+    "expected": "empty",
+    "question": "苹果手机哪款值得买"
+  },
+  {
+    "id": 88,
+    "category": "irrelevant",
+    "expected": "empty",
+    "question": "今天穿什么衣服好看"
+  },
+  {
+    "id": 89,
+    "category": "irrelevant",
+    "expected": "empty",
+    "question": "电脑蓝屏了怎么修"
+  },
+  {
+    "id": 90,
+    "category": "irrelevant",
+    "expected": "empty",
+    "question": "怎么做番茄炒蛋"
+  },
+  {
+    "id": 91,
+    "category": "irrelevant",
+    "expected": "empty",
+    "question": "怎么给花浇水"
+  },
+  {
+    "id": 92,
+    "category": "irrelevant",
+    "expected": "empty",
+    "question": "最近有什么好看的电影"
+  },
+  {
+    "id": 93,
+    "category": "vague",
+    "expected": "clarify",
+    "question": "那个东西能不能吃"
+  },
+  {
+    "id": 94,
+    "category": "vague",
+    "expected": "clarify",
+    "question": "我难受怎么办"
+  },
+  {
+    "id": 95,
+    "category": "vague",
+    "expected": "clarify",
+    "question": "这个药怎么吃"
+  },
+  {
+    "id": 96,
+    "category": "vague",
+    "expected": "clarify",
+    "question": "它一直不好是怎么回事"
+  },
+  {
+    "id": 97,
+    "category": "vague",
+    "expected": "clarify",
+    "question": "医生说的那个检查严重吗"
+  },
+  {
+    "id": 98,
+    "category": "vague",
+    "expected": "clarify",
+    "question": "吃完之后感觉不太对劲"
+  },
+  {
+    "id": 99,
+    "category": "vague",
+    "expected": "clarify",
+    "question": "还有别的办法吗"
+  },
+  {
+    "id": 100,
+    "category": "vague",
+    "expected": "clarify",
+    "question": "用量是多少"
+  }
+]
