@@ -1,0 +1,30 @@
+﻿=== 方案 B 五状态兜底之 api_error（B3-4）===
+时间: 2026-12-11 22:12:59
+目的: 验证在线生成服务不可用时，系统返回 api_error 且不编造答案（评测表 B3-4、规则 R3）
+方法: 故意把 LLM_BASE_URL 指向不可达地址 127.0.0.1:9/v1、LLM_API_KEY 置为无效值，
+      使 rag.llm.online() 返回 True（走在线分支）但调用必然失败，从而真实进入
+      rag/pipeline.py:513 的 except 分支。这不是配置错误，是受控故障注入。
+
+容器内实测: online = True
+（printenv 显示 LLM_BASE_URL=http://127.0.0.1:9/v1 / LLM_API_KEY=invalid-key-for-fallback-test / LLM_MODEL=test-model-offline）
+
+用例与结果
+1. 布洛芬缓释胶囊和阿司匹林肠溶片可以一起服用吗
+   status=api_error  llm=1297.72ms  total=1503.03ms
+   answer=答案生成服务暂时不可用，无法给出可靠回答，请稍后重试。（附安全提示）
+2. 我最近偏头痛发作得很厉害，吃布洛芬有用吗
+   status=api_error  llm=1457.56ms  total=1596.42ms
+3. 阿莫西林胶囊的注意事项有哪些
+   status=api_error  llm=1187.87ms  total=1339.44ms
+4. 二甲双胍肠溶片有什么不良反应（对照：图谱命中，不走 LLM）
+   status=ok  llm=0.0ms（走说明书结构化字段，不触发 API）
+5. 感冒了嗓子疼还发烧，能同时吃两种感冒药吗（对照：检索未命中）
+   status=empty  llm=None（走 empty 兜底，与 api_error 分级区分）
+
+判读
+- 三个走向量的问句全部进入 api_error，耗时集中在 llm 段（1.2~1.5 秒，受 LLM_TIMEOUT 约束）
+- 返回文本统一为固定兜底话术，没有拼接或推断任何药物/剂量，满足「断网不编造」
+- 与 empty、clarify、safety 三种状态互斥且可区分，五状态分级完整
+- 截图: evidence/b-api-error.png（演示页显示 api_error 标签、固定话术、证据片段为空）
+
+备注: 本次用无效密钥触发；配置真实 ModelScope Key 后的正常生成能力见 b-llm-online 相关证据。
