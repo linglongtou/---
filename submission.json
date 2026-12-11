@@ -3,8 +3,8 @@
   "name": "黄颖玟",
   "class": "26软工专升本1班",
   "scheme": "A",
-  "submitted_at": "2026-12-11T21:18:00+08:00",
+  "submitted_at": "2026-12-11T21:29:01+08:00",
   "repo_url": "https://github.com/linglongtou/---.git",
   "notes": "备份默认 BACKUP_DRY_RUN=true，仅生成备份包与敏感扫描报告；启用推送需配置 BACKUP_REPO 与 Deploy Key。模型权重按提交规范不入包，首次启动由 bootstrap 调用 train.py 重训，训练曲线见 models/medical_ner_cls/train_log.json。validate 入口：verify.ps1（Windows）；macOS 使用 verify.sh。integrity_hash 为源码目录（排除 .env、models、logs、backups、evidence、__pycache__、*.pt 与 submission.json）按相对路径排序后拼接内容的 SHA-256。",
-  "integrity_hash": "ffed4c2793778d5ac5314c98c33d51889c46f502ae824fe57444d2cc9ca1a451"
+  "integrity_hash": "ad5c6e95ad00149512f7b9cde97a0fa05e06b56056306fb7f959b4f27b04f3a2"
 }
