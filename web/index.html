@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#185FA5">
 <title>医药知识图谱问答系统 · 方案A</title>
 <link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <style>
   :root{
@@ -267,6 +268,10 @@ document.getElementById("q").addEventListener("keydown", e=>{ if(e.key === "Ente
 // 支持 ?q=问句 直接出答案，便于演示留证与外部跳转
 const preset = new URLSearchParams(location.search).get("q");
 if(preset){ document.getElementById("q").value = preset; setTimeout(()=>ask(), 400); }
+// 注册 Service Worker，使演示页可添加到主屏并离线打开
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=> navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+}
 </script>
 </body>
 </html>

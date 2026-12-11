@@ -67,6 +67,23 @@ def icon():
     return FileResponse(WEB_DIR / "icon.svg", media_type="image/svg+xml")
 
 
+@app.get("/icon-192.png")
+def icon_192():
+    return FileResponse(WEB_DIR / "icon-192.png", media_type="image/png")
+
+
+@app.get("/icon-512.png")
+def icon_512():
+    return FileResponse(WEB_DIR / "icon-512.png", media_type="image/png")
+
+
+@app.get("/sw.js")
+def service_worker():
+    """Service Worker 必须从根路径提供，且不能被浏览器长期缓存。"""
+    return FileResponse(WEB_DIR / "sw.js", media_type="application/javascript",
+                        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+
+
 @app.get("/health")
 def health():
     result = qa().health()

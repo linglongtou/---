@@ -1,0 +1,21 @@
+﻿=== 方案 A 的 PWA 可安装性探测 ===
+探测时间: 2026-12-11 21:27:57
+探测方式: Edge headless + DevTools Protocol，导航前注入 beforeinstallprompt 监听，7 秒后取 Runtime 指标
+页面: http://localhost:8000/
+
+probe = {"url":"http://localhost:8000/","hasServiceWorker":true,"registrations":1,"scope":"http://localhost:8000/","controlled":true,"display":"standalone","scopeField":"/","icons":["192x192 image/png","512x512 image/png","any image/svg+xml"],"beforeInstallPromptFired":true,"standalone":false,"installable":true}
+
+判读:
+- Service Worker 已注册 1 个，scope 为根路径 /，页面已被 SW 接管（controlled=true）
+- manifest: display=standalone、scope=/、图标含 192x192 与 512x512 PNG
+- beforeinstallprompt 已触发（beforeInstallPromptFired=true）：浏览器仅在 manifest 可解析、图标尺寸达标、SW 就绪、运行于安全上下文四项同时满足时触发该事件，故可判定「满足添加到主屏条件」
+- standalone=false：当前在浏览器标签页内打开，非已安装的独立窗口
+
+配套资源可达性（curl 实测）:
+/manifest.json -> 200 493 bytes
+/sw.js         -> 200 1191 bytes
+/icon-192.png  -> 200 1846 bytes
+/icon-512.png  -> 200 6042 bytes
+/icon.svg      -> 200 765 bytes
+
+说明: 主屏安装后的图标与独立窗口效果需在手机上查看，本机无法生成手机主屏截图；本文件证明的是「满足安装条件」这一技术前提。
