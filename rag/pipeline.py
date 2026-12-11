@@ -454,6 +454,14 @@ def rag_answer(question: str) -> dict:
     if symptom_hit:
         return symptom_hit
 
+    # 高风险问句先兜底：不检索、不生成，避免把「半瓶安眠药」答成药物起效时间
+    if high_risk(question):
+        logger.info("safety q=%s", question)
+        store.log_qa({"question": redact(question), "status": "safety", "timings": timer.dump()})
+        return result(FALLBACKS["safety"], "safety", timer.dump(), question)
+
+    # 长病例切片：病例叙述通常远超单句，按句切段分别编码检索，再按相似度合并去重
+    case_chunks = split_case(question) if len(question) > CASE_SPLIT_THRESHOLD else [question]
     try:
         with timer.step("embed"):
             vectors = [embed.encode_query(chunk) for chunk in case_chunks]
