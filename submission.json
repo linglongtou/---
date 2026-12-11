@@ -3,8 +3,8 @@
   "name": "黄颖玟",
   "class": "26软工专升本1班",
   "scheme": "B",
-  "submitted_at": "2026-12-11T15:26:09+08:00",
+  "submitted_at": "2026-12-11T21:04:00+08:00",
   "repo_url": "https://github.com/linglongtou/---.git",
   "notes": "方案 B：Qwen3-Embedding-0.6B 以 ONNX 进程内推理承担全部数据侧编码（不在 Ollama 内跑生成模型），Qdrant 做向量检索并与 Neo4j 图谱混合；在线兼容接口只负责答案生成，未配置 Key 时自动降级为抽取式并在响应中标注模式。随包为全量数据（8,807 条结构化疾病、10,000 条问答语料、药品说明书与品牌关系全量），首次启动自动切块入库，实测 36,010 个向量点；只需最小演示集时可自行替换 data/ 后调用 /admin/kb/reindex。ONNX 模型权重不随包，首次启动自动从 ModelScope 下载（约 596 MB），也可先跑 tools/download_model.py。备份默认 BACKUP_DRY_RUN=true，只打包与敏感扫描；提交包不含 .env 与数据库卷。性能证据见 evidence/benchmark（100 题逐题计时，含题目快照与三轮结果）。integrity_hash 为源码目录（排除 .env、.venv、.git、models、logs、backups、volumes、evidence、__pycache__、*.pt/*.onnx 与 submission.json）按相对路径排序后拼接内容的 SHA-256。",
-  "integrity_hash": "f4087d936602c34d80ee68a0ac43ba75721f587cc7214dba3317af6e3e3681c9"
+  "integrity_hash": "7d5fedf37f060e920cd8a9c1153bd18c4b8d249c0c6fa32e8a9f4851aadeebee"
 }
