@@ -12,10 +12,11 @@ from backup import sensitive
 logger = logging.getLogger("backup")
 
 INCLUDE_PATTERNS = [
-    "*.py", "requirements.txt", "Dockerfile", "docker-compose.yml", ".env.example",
+    "src/**/*.py", "requirements.txt", "Dockerfile", "docker-compose.yml", ".env.example",
     ".gitignore", ".gitattributes", "*.sh", "*.ps1", "docs/*.md",
-    "web/*", "mobile/*", "kb/*.py", "backup/*.py",
-    "resource/dict/*.json", "data/corpus/*", "data/inbox/*",
+    "web/*", "mobile/*",
+    "resource/dict/*.json", "resource/*.json", "data/corpus/*", "data/inbox/*",
+    "data/structured/*",
 ]
 EXCLUDE_SUFFIX = {".pt", ".pth", ".log", ".pyc", ".tgz", ".gz"}
 EXCLUDE_NAMES = {".env"}

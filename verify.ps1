@@ -34,7 +34,7 @@ foreach ($s in $services) {
     else { Write-Log "[FAIL] $s not running"; $ok = 0 }
 }
 
-& $docker compose exec -T api python verify.py --containers-ok $ok 2>&1 | ForEach-Object { Write-Log $_ }
+& $docker compose exec -T api python src/verify.py --containers-ok $ok 2>&1 | ForEach-Object { Write-Log $_ }
 $code = $LASTEXITCODE
 Write-Log ""
 Write-Log "验证结束，退出码 $code，日志：logs/verify-$stamp.log"

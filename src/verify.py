@@ -198,22 +198,90 @@ def check_demo():
 
 
 def check_static():
-    ok = True
     detail = []
     try:
-        proc = subprocess.run([sys.executable, "-m", "compileall", "-q", "."], cwd=str(config.BASE_DIR), capture_output=True, text=True)
-        ok = ok and proc.returncode == 0
-        detail.append(f"S2 compileall rc={proc.returncode}")
+        proc = subprocess.run([sys.executable, "-m", "compileall", "-q", "src"], cwd=str(config.BASE_DIR),
+                              capture_output=True, text=True)
+        report("S2 Python 可编译", proc.returncode == 0, f"compileall rc={proc.returncode}")
     except Exception as exc:
-        ok = False
-        detail.append(f"S2 fail:{exc}")
-    required = ["docker-compose.yml", "Dockerfile", "GUI.py", "web/index.html", "crawler.py", "clean.py",
-                "build_graph.py", "train.py", "qa_service.py", "kb/auto_add.py", "backup/backup.py",
-                "up.sh", "up.ps1", "verify.sh", "verify.ps1"]
+        report("S2 Python 可编译", False, f"fail:{exc}")
+    required = ["docker-compose.yml", "Dockerfile", "src/GUI.py", "web/index.html", "src/crawler.py",
+                "src/clean.py", "src/build_graph.py", "src/train.py", "src/qa_service.py",
+                "src/kb/auto_add.py", "src/backup/backup.py"]
     missing = [f for f in required if not (config.BASE_DIR / f).exists()]
-    ok = ok and not missing
-    detail.append("S3 缺失=" + (",".join(missing) if missing else "无"))
-    report("S 静态检查", ok, "；".join(detail))
+    report("S3 关键文件齐备", not missing, "缺失=" + (",".join(missing) if missing else "无"))
+    scripts = ["up.sh", "up.ps1", "verify.sh", "verify.ps1"]
+    scripts_missing = [f for f in scripts if not (config.BASE_DIR / f).exists()]
+    crlf = [f for f in ("up.sh", "verify.sh")
+            if (config.BASE_DIR / f).exists() and b"\r\n" in (config.BASE_DIR / f).read_bytes()]
+    report("S4 脚本可执行/换行符", not scripts_missing and not crlf,
+           f"缺失={scripts_missing or '无'} CRLF={crlf or '无'}")
+
+
+def check_av_metrics():
+    resp = http_json("/ask", "POST", {"question": "风热感冒吃什么药"})
+    t = resp.get("timings") or {}
+    c = resp.get("confidence") or {}
+    ok = (resp.get("status") == "ok" and t.get("total", 1e9) <= 1820 and t.get("model", 1e9) <= 210
+          and c.get("ner", 0) >= 0.94 and c.get("intent", 0) >= 0.96)
+    report("A-V1 运行指标基线", ok,
+           f"total={t.get('total')}ms model={t.get('model')}ms ner={c.get('ner')} intent={c.get('intent')}")
+
+
+def check_av_intent_boundary():
+    """VA7：9 类问句逐类归类（模板 / 属性 / 反向多跳 / 待扩展+路径），不允许静默缺失。"""
+    import schema
+
+    nine = [schema.INTENT_ASK_DRUG, schema.INTENT_ASK_SYMPTOM, schema.INTENT_ASK_CHECK,
+            schema.INTENT_ASK_PREVENT, schema.INTENT_ASK_PLAN, schema.INTENT_ASK_CYCLE,
+            schema.INTENT_ASK_INTERACTION, schema.INTENT_ASK_POSSIBLE_DISEASE,
+            schema.INTENT_ASK_COMPLICATION]
+    how = {}
+    for intent in nine:
+        if intent in schema.INTENT_QUERY:
+            how[intent] = "模板"
+        elif intent in schema.PROP_QUERY:
+            how[intent] = "属性"
+        elif intent == schema.INTENT_ASK_POSSIBLE_DISEASE:
+            how[intent] = "反向多跳"
+        elif intent in schema.PENDING_INTENT_PLAN:
+            how[intent] = "待扩展+路径"
+    missing = [i for i in nine if i not in how]
+    silent = [i for i in how if how[i] == "待扩展+路径" and not schema.PENDING_INTENT_PLAN.get(i)]
+    ok = len(nine) == 9 and not missing and not silent
+    count = {}
+    for value in how.values():
+        count[value] = count.get(value, 0) + 1
+    report("A-V2 9 类问句边界", ok,
+           f"分类={json.dumps(count, ensure_ascii=False)} 缺失={missing or '无'} 静默缺失={silent or '无'}")
+
+
+def check_av_trace():
+    resp = http_json("/ask", "POST", {"question": "风热感冒吃什么药", "debug": True})
+    tr = resp.get("trace") or {}
+    ok = all(k in tr for k in ("question", "tokens", "entity", "intent", "facts"))
+    report("A-V3 六步中间产物", ok, f"trace 字段={sorted(tr)}")
+
+
+def check_av_logs():
+    http_json("/ask", "POST", {"question": "abc"})
+    http_json("/ask", "POST", {"question": "量子纠缠怎么影响股票"})
+    names = ["preprocess.log", "ner.log", "cls.log", "query.log"]
+    state = {n: (config.LOG_DIR / n).exists() and (config.LOG_DIR / n).stat().st_size > 0 for n in names}
+    report("A-V4 四类排查日志", all(state.values()), json.dumps(state, ensure_ascii=False))
+
+
+def check_av_graph_repair():
+    path = config.BASE_DIR / "evidence" / "graph-isolated-fix.json"
+    ok = path.exists() and path.stat().st_size > 0
+    report("A-V5 图谱错误修复记录", ok, path.name if ok else "evidence/graph-isolated-fix.json 缺失")
+
+
+def check_av_doc_scope():
+    notes = (config.BASE_DIR / "NOTES.md").read_text(encoding="utf-8")
+    need = ("评测集", "上下文", "94%", "90%")
+    missing = [k for k in need if k not in notes]
+    report("A-V6 指标口径与上下文设计", not missing, "NOTES 缺=" + (",".join(missing) if missing else "无"))
 
 
 def main():
@@ -230,6 +298,12 @@ def main():
     check_auto_ingest()
     check_backup()
     check_demo()
+    check_av_metrics()
+    check_av_intent_boundary()
+    check_av_trace()
+    check_av_logs()
+    check_av_graph_repair()
+    check_av_doc_scope()
     check_static()
 
     failed = [r for r in results if not r["ok"]]

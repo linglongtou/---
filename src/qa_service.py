@@ -15,6 +15,24 @@ from segment import build_words, load_dict
 
 logger = logging.getLogger("qa_service")
 
+
+def _file_logger(name: str, filename: str) -> logging.Logger:
+    """四类排查日志：preprocess / ner / cls / query，各自独立文件。"""
+    lg = logging.getLogger(name)
+    if not lg.handlers:
+        config.LOG_DIR.mkdir(parents=True, exist_ok=True)
+        handler = logging.FileHandler(config.LOG_DIR / filename, encoding="utf-8")
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+        lg.addHandler(handler)
+        lg.setLevel(logging.INFO)
+    return lg
+
+
+pre_log = _file_logger("qa.preprocess", "preprocess.log")
+ner_log = _file_logger("qa.ner", "ner.log")
+cls_log = _file_logger("qa.cls", "cls.log")
+query_log = _file_logger("qa.query", "query.log")
+
 INTENT_KEYWORDS = [
     (schema.INTENT_ASK_CASE, ["病例", "病历", "病案", "案例", "怎么办", "咋办", "怎么处理"]),
     (schema.INTENT_ASK_DRUG, ["吃什么药", "用什么药", "吃啥药", "能不能吃", "能吃什么", "用药", "药物", "药品", "推荐药", "吃什么"]),
@@ -100,7 +118,12 @@ class MedicalQA:
     def preprocess(self, question: str) -> str:
         text = clean_text(question)
         text = text.replace("？", "?").replace("，", ",")
-        return text.strip()
+        text = text.strip()
+        if len(text) < 2:
+            pre_log.warning("too_short raw=%r cleaned=%r", question, text)
+        elif not any("\u4e00" <= ch <= "\u9fff" for ch in text):
+            pre_log.warning("no_chinese raw=%r", question)
+        return text
 
     # ---------- 2. 实体识别（词典最长匹配为主，BiLSTM 兜底） ----------
     def ner(self, text: str) -> dict:
@@ -128,6 +151,7 @@ class MedicalQA:
             hit = self._ner_by_model(text)
             if hit:
                 return hit
+        ner_log.info("miss text=%r", text)
         return {"text": "", "type": "UNKNOWN", "id": None, "source": "none", "confidence": 0.0}
 
     def _ner_by_graph(self, text: str):
@@ -234,6 +258,7 @@ class MedicalQA:
             return {"intent": model_intent, "confidence": model_conf, "source": "textcnn"}
         if rule_intent != schema.INTENT_UNKNOWN:
             return {"intent": rule_intent, "confidence": rule_conf, "source": "rule"}
+        cls_log.info("unknown text=%r model=%s/%.3f", text, model_intent, model_conf)
         return {"intent": schema.INTENT_UNKNOWN, "confidence": 0.0, "source": "none"}
 
     def _classify_by_model(self, text: str):
@@ -278,6 +303,8 @@ class MedicalQA:
                 if alias_row:
                     canonical = alias_row["canonical"]
                     rows = session.run(cypher, name=canonical).data()
+        if not rows:
+            query_log.info("empty entity=%r intent=%s cypher=%s", canonical, intent, cypher)
         return {
             "canonical": canonical,
             "rows": rows,
@@ -562,6 +589,9 @@ class MedicalQA:
                 result = self.query(entity["text"], intent["intent"])
         else:
             result = None
+            # 没走 Cypher 也要留痕：排查时先看这里就能区分“没查询”与“查询为空”
+            query_log.info("skip entity=%r intent=%s reason=%s", entity["text"], intent["intent"],
+                           "no_entity" if not entity["text"] else "intent_not_supported")
         if result:
             rows, cypher, canonical = result["rows"], result["cypher"], result["canonical"]
             paths = result.get("paths") or []

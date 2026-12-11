@@ -24,6 +24,6 @@ for s in $services; do
   fi
 done
 
-docker compose exec -T api python verify.py --containers-ok "$ok"
+docker compose exec -T api python src/verify.py --containers-ok "$ok"
 code=$?
 exit $code

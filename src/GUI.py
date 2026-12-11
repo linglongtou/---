@@ -18,7 +18,7 @@ logging.basicConfig(
 logger = logging.getLogger("GUI")
 
 app = FastAPI(title="医药知识图谱问答系统 · 方案A", version="1.0")
-WEB_DIR = Path(__file__).resolve().parent / "web"
+WEB_DIR = config.BASE_DIR / "web"
 _qa = None
 
 
@@ -59,7 +59,7 @@ def manifest():
 @app.get("/mobile")
 def mobile_app():
     """移动端最小壳：WebView 直接加载，调用 /health /demo/cases /ask 三个接口。"""
-    return FileResponse(Path(__file__).resolve().parent / "mobile" / "index.html", media_type="text/html")
+    return FileResponse(config.BASE_DIR / "mobile" / "index.html", media_type="text/html")
 
 
 @app.get("/icon.svg")

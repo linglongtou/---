@@ -83,6 +83,24 @@ macOS / Linux：
 
 输出 8 项主判据 + 静态检查的 PASS/FAIL（本机实测 13/13 PASS），并写入 `logs/verify-<时间戳>.log`，同时把验证日志、`kb-sync.log`、备份报告归档到 `evidence/`。
 
+## 9 类问句覆盖矩阵
+
+PPT 的 9 类问句逐类落到具体实现，**不允许静默缺失**：4 类走关系模板，3 类走属性 / 反向多跳，2 类明确标注待扩展并给出扩展路径（命中时返回 `unsupported` 并说明路径，不做猜测作答）。
+
+| # | 意图 | 实现方式 | 落点 |
+|---|---|---|---|
+| 1 | 推荐药物 | 模板 | `INTENT_QUERY[ask_drug]` → `HAS_DRUG` |
+| 2 | 症状表现 | 模板 | `INTENT_QUERY[ask_symptom]` → `HAS_SYMPTOM` |
+| 3 | 相关检查 | 模板 | `INTENT_QUERY[ask_check]` → `NEED_CHECK` |
+| 4 | 预防措施 | 模板 | `INTENT_QUERY[ask_prevent]` → `PREVENTS` / `prevent_text` 切条 |
+| 5 | 治疗方案 | 属性 | `PROP_QUERY[ask_plan]` → `Disease.cure_way` |
+| 6 | 治疗周期 | 属性 | `PROP_QUERY[ask_cycle]` → `Disease.cure_lasttime` |
+| 7 | 药物相互作用 | 待扩展 + 路径 | `PENDING_INTENT_PLAN`：新增 Drug-Drug 关系与禁忌属性 |
+| 8 | 可能疾病 | 反向多跳 | `_query_possible_disease`：Symptom → Disease 反向查询 |
+| 9 | 并发症 | 待扩展 + 路径 | `PENDING_INTENT_PLAN`：新增 Disease-并发症 关系与多跳路径 |
+
+另有一类加分扩展「病例摘要」（`ask_case`，病例节点原文 + 分节摘要），不占 9 类名额。该矩阵由 `verify.py` 的 `A-V2` 逐类校验：任一类既不在模板 / 属性 / 反向查询、也不在待扩展路径里即判 FAIL。
+
 ## 核心链路
 
 ```
@@ -193,3 +211,13 @@ macOS / Linux：
 - **模型权重不随包**：`models/**/*.pt`（含历史版本 `v1_2026-11-18/`）不打包，只保留 `vocab.json`、`intent_labels.json`、`ner_tags.json`、`train_log.json` 等训练证据。首次启动时 `bootstrap.py` 检测到 `intent_best.pt` 缺失会自动调用 `train.py` 重训（数据已随包），训练完成后写入 `models/` 挂载卷；若训练失败则整体降级为词典 + 规则通道，问答功能仍可用。
 - `evidence/`（验证日志、演示页与接口截图）与数据获取脚本（`crawler.py`、`extract.py`、`structured.py`、`wikidata_drug.py`、`icd10.py`、`expand_diseases.py`、`import_manufacturer.py`）随包提交。
 - 数据来源：`data/structured/`（39 疾病百科结构化）、`data/icd10/`（ICD-10 中文病名，Apache-2.0）、`data/wikidata/`（Wikidata 药物映射）、`data/hospital_drugs.csv`（政府网站医院药品价格公示）。
+
+## 质量口径与上下文记忆（设计说明）
+
+- 评测集：固定 100 题（正常 60 / 症状→可能疾病 4 / 病例 4 / 高风险 8 / 无关 12 / 药名 12），问题与标准答案存 `question_bank`，回归按意图分层抽样。
+- 指标口径：**NER 94%+ / Cypher 命中率 90%+ 均以该 100 题评测集为分母**；线上实体识别以词典通道为主（置信度 0.94–0.99），BiLSTM 仅在词典未命中时兜底，因此不得把模型单独训练的 F1 当作线上准确率。
+- 上下文记忆（扩展项，当前为无状态实现，方案见下）：
+  1. 会话标识：`/ask` 增加可选 `session_id`，缺省由服务端生成并随响应返回；
+  2. 历史记忆：MongoDB 新增 `chat_sessions` 集合，按 `{session_id, turn, question, entity, intent, answer}` 保存最近 5 轮，复用现有 `qa_logs` 连接；
+  3. 上下文检索：当本轮问句缺少实体且上一轮有实体时，用上一轮 `entity` 补全后再走 NER → intent → Cypher；补全失败仍返回 `clarify`，不猜。
+- 多轮回归：扩展实现后需新增「先问感冒吃什么药，再问那要注意什么」用例，断言第二轮实体继承正确。
